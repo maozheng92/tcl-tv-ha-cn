@@ -18,12 +18,25 @@ from .const import (
     CONF_ACTIVE_MAC,
     CONF_CLIENT_ID,
     CONF_MAC,
+    CONF_OCR_DELAY,
+    CONF_OCR_POWER_ON_DELAY,
+    CONF_OCR_URL,
     CONF_POWER_ON_COMMAND,
     CONF_POWER_ON_DEVICE,
     CONF_POWER_ON_REMOTE,
     CONF_SOURCES,
     RECONNECT_INTERVAL,
     VOLUME_POLL_INTERVAL,
+)
+from .ocr import (
+    DEFAULT_OCR_DELAY,
+    DEFAULT_OCR_POWER_ON_DELAY,
+    OcrError,
+    clean_ocr_texts,
+    match_source_labels,
+    normalize_ocr_url,
+    parse_ocr_delay,
+    recognize_image,
 )
 from .protocol import (
     KEYS,
@@ -47,6 +60,7 @@ from .sources import (
     classify_source_action,
     copy_sources,
     find_source_index,
+    source_ocr_labels,
     visible_source_names,
 )
 
@@ -74,10 +88,12 @@ class TclTvHub:
         self.muted: bool | None = None
         self.apps: list[TvApp] = []
         self.selected_source: str | None = None
+        self.ocr_texts: list[str] = []
         self.probed = False
         self._stopping = False
         self._listeners: list[CALLBACK_TYPE] = []
         self._retry_now = asyncio.Event()
+        self._ocr_gen = 0
 
     @property
     def connected(self) -> bool:
@@ -105,6 +121,26 @@ class TclTvHub:
     @property
     def visible_source_names(self) -> list[str]:
         return visible_source_names(self.sources)
+
+    @property
+    def ocr_url(self) -> str | None:
+        try:
+            return normalize_ocr_url(self.entry.options.get(CONF_OCR_URL))
+        except ValueError:
+            return None
+
+    @property
+    def ocr_delay(self) -> float:
+        return parse_ocr_delay(
+            self.entry.options.get(CONF_OCR_DELAY), DEFAULT_OCR_DELAY
+        )
+
+    @property
+    def ocr_power_on_delay(self) -> float:
+        return parse_ocr_delay(
+            self.entry.options.get(CONF_OCR_POWER_ON_DELAY),
+            DEFAULT_OCR_POWER_ON_DELAY,
+        )
 
     @callback
     def async_add_listener(self, update: CALLBACK_TYPE) -> Callable[[], None]:
@@ -160,6 +196,7 @@ class TclTvHub:
             _LOGGER.warning("TV %s did not list its apps: %s", self.host, err)
         else:
             self._notify()
+        self._schedule_ocr_after_connect()
         while client.connected:
             changed = False
             try:
@@ -269,17 +306,24 @@ class TclTvHub:
                 await asyncio.sleep(interval)
         self.selected_source = str(source[ATTR_NAME])
         self._notify()
+        await self.async_refresh_source_from_ocr(delay=self.ocr_delay)
 
     async def async_turn_off(self) -> None:
         if self.connected:
             await self.require_client().send_key(20)
 
-    async def async_save_screenshot(self) -> dict:
-        """Capture via T-Cast ``225>>`` and store the file in Media → Image upload."""
+    async def async_capture_screenshot(self) -> bytes:
+        """Capture via T-Cast ``225>>`` and return the image bytes."""
         client = self.require_client()
         url = await client.request_screenshot()
         url = rewrite_screenshot_url(url, self.host)
         data = await self.hass.async_add_executor_job(download_screenshot, url)
+        screenshot_content_type(data)
+        return data
+
+    async def async_save_screenshot(self) -> dict:
+        """Capture via T-Cast ``225>>`` and store the file in Media → Image upload."""
+        data = await self.async_capture_screenshot()
         content_type, ext = screenshot_content_type(data)
         filename = screenshot_filename(self.entry.title, dt_util.now(), ext)
         item = await async_save_to_image_upload(
@@ -292,3 +336,61 @@ class TclTvHub:
             item.get("id"),
         )
         return item
+
+    def _schedule_ocr_after_connect(self) -> None:
+        """Read the source OSD once the control session is up (any power-on path)."""
+        if not self.ocr_url:
+            return
+        self._ocr_gen += 1
+        generation = self._ocr_gen
+        self.entry.async_create_background_task(
+            self.hass,
+            self.async_refresh_source_from_ocr(
+                delay=self.ocr_power_on_delay, generation=generation
+            ),
+            f"tcl_tv ocr on connect {self.host}",
+        )
+
+    async def async_refresh_source_from_ocr(
+        self, *, delay: float, generation: int | None = None
+    ) -> None:
+        """Screenshot the OSD, OCR it, and set ``selected_source`` on a match."""
+        url = self.ocr_url
+        if not url:
+            return
+        if generation is None:
+            self._ocr_gen += 1
+            generation = self._ocr_gen
+        if delay > 0:
+            await asyncio.sleep(delay)
+        if generation != self._ocr_gen or self._stopping:
+            return
+        try:
+            image = await self.async_capture_screenshot()
+            texts = await self.hass.async_add_executor_job(recognize_image, url, image)
+        except (TclTvError, OcrError, OSError) as err:
+            _LOGGER.warning("TV %s source OCR failed: %s", self.host, err)
+            return
+        if generation != self._ocr_gen:
+            return
+        self.ocr_texts = clean_ocr_texts(texts)
+        visible = set(visible_source_names(self.sources))
+        entries = [
+            (str(source[ATTR_NAME]), *source_ocr_labels(source))
+            for source in self.sources
+        ]
+        matched = match_source_labels(
+            [entry for entry in entries if entry[0] in visible], self.ocr_texts
+        ) or match_source_labels(entries, self.ocr_texts)
+        if matched:
+            self.selected_source = matched
+            _LOGGER.debug(
+                "TV %s source OCR matched %s from %s", self.host, matched, texts
+            )
+        else:
+            _LOGGER.debug(
+                "TV %s source OCR did not match configured names: %s",
+                self.host,
+                texts,
+            )
+        self._notify()

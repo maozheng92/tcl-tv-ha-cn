@@ -14,6 +14,7 @@ _ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "tcl_tv"
 _FORM_STEPS = (
     "power_on",
     "ir_details",
+    "ocr",
     "source_add",
     "source_edit",
     "source_form",
@@ -22,7 +23,7 @@ _FORM_STEPS = (
     "source_delete",
     "source_reorder",
 )
-_INIT_MENU = ("power_on", "sources", "save")
+_INIT_MENU = ("power_on", "sources", "ocr", "save")
 _SOURCE_MENU = (
     "source_add",
     "source_edit",
@@ -61,6 +62,7 @@ class FlowAssetTests(unittest.TestCase):
             self.assertEqual(zh["options"]["step"][step_id]["submit"], "提交")
         hidden = zh["options"]["step"]["source_add"]["data"]["hidden"]
         self.assertEqual(hidden, "从输入源列表中隐藏")
+        self.assertEqual(zh["options"]["step"]["source_add"]["data"]["识别关键字"], "识别关键字")
         self.assertNotIn("go_back_choice", zh.get("selector", {}))
 
     def test_strings_and_en_match_source_ux(self) -> None:
@@ -80,6 +82,7 @@ class FlowAssetTests(unittest.TestCase):
             )
             self.assertEqual(step["source_add"]["data"]["hidden"], "Hide from source list")
             self.assertEqual(step["source_add"]["data"]["name"], "Name")
+            self.assertEqual(step["source_add"]["data"]["识别关键字"], "OCR keyword")
             self.assertEqual(step["source_reorder"]["data"]["source_order"], "Order")
             for step_id in _FORM_STEPS:
                 self.assertNotIn("go_back", step[step_id].get("data", {}))
@@ -126,7 +129,13 @@ class FlowAssetTests(unittest.TestCase):
 
     def test_version_and_no_legacy_www(self) -> None:
         manifest = _load("manifest.json")
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertEqual(
+            _load("translations/zh-Hans.json")["options"]["step"]["init"]["menu_options"][
+                "ocr"
+            ],
+            "输入源识别",
+        )
         self.assertFalse((_ROOT / "www").exists())
 
     def test_sources_menu_save_is_footer_not_row(self) -> None:

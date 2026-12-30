@@ -8,16 +8,24 @@
 
 | 实体 | 能力 |
 |---|---|
-| `media_player.<电视>` | 开/关（开=可选红外遥控或 WOL，关=电源切换键）、音量读/写/加减、静音、播放/暂停键、`select_source` 切换**自定义输入源**、媒体浏览器 / `play_media` **启动已安装应用** |
+| `media_player.<电视>` | 开/关（开=可选红外遥控或 WOL，关=电源切换键）、音量读/写/加减、静音、播放/暂停键、`select_source` 切换**自定义输入源**（可选 RapidOCR 识别 OSD 作为 `source` 状态）、媒体浏览器 / `play_media` **启动已安装应用** |
 | `remote.<电视>` | `remote.send_command` 发送国行实测有效的键（完整命令表见下文）；`screenshot` 截图并保存到 **媒体 → Image upload** |
 
 开机键：在集成条目的 **配置 / Configure** 里选择红外 `remote.*`（Broadlink / Harmony Hub / 小米万能遥控），再从该遥控已学习的码库中**下拉选择**设备与开机指令（实现参考 [ir_television](https://github.com/maozheng92/ir_television)）。设置后，`turn_on` 会调用 `remote.send_command`；遥控留空则仍发 Wake-on-LAN。
 
 输入源：T-Cast **不能**枚举 HDMI 口。在同一配置菜单的 **输入源** 中手动添加、修改、删除、隐藏，并**列出全部输入源拖动排序**。每个输入源的按键序列先选类型（本集成按键或按钮实体），再勾选内容，然后为每一项填写重复次数（例如：输入源 ×1 → 右 ×2 → 确认 ×1）。可再追加另一组，以便本机键和按钮实体混用。`select_source` 只列出未隐藏的自定义输入源。
 
+输入源状态：协议没有当前 HDMI 回报。可在选项 **输入源识别** 里填写 RapidOCR 地址（例如 `http://192.168.1.1:9003/ocr`）。控制口连上之后（不只是点 `media_player.turn_on`）、以及每次 `select_source` 之后，集成会截图（OSD 仍可见、视频层常为黑屏），按下述方式发给 RapidOCR，用识别文字匹配已配置的输入源名称（`HDMI 1` 与 `HDMI1` 视为相同），写入 `media_player.source`：
+
+```bash
+curl -X POST "http://192.168.1.1:9003/ocr" -F "file=@a.jpeg"
+```
+
+表单字段是 `file`。若服务端 422 要求其它字段名（如官方 RapidOCRAPI 的 `image_file` / `image_data`），会再试一次。OSD 上的 `HDMI3暂无发现信号源` 会对应到配置里的 **`HDMI 3`**（与官方 Sony Bravia 一样：`source` 必须是 `source_list` 里的原名，HomeKit 电视输入源才跟得上）。每个输入源可另填 **识别关键字**（多个用逗号分隔）；留空则仍用名称匹配。关机时 Home Assistant 会藏掉标准 `source` 字段，集成把它保留在实体属性里；重启后恢复上次的源名。原始识别结果在属性 `source_ocr`。URL 留空则关闭；切源失败时仍保留刚才按下的源名。视频层截成黑屏不影响 OSD 文字识别。
+
 已安装应用**不出现在输入源列表**（与官方 Sony Bravia 集成相同）：在媒体播放器的 **媒体浏览器 → Applications** 里打开，或用 `media_player.play_media`（`media_content_type: app`）。
 
-**离线只表示控制链路不可达，不证明关机。** 电源键是切换。集成不知道当前前台应用、播放内容和精确亮屏状态。
+**离线只表示控制链路不可达，不证明关机。** 电源键是切换。未开启 OCR 时，集成不知道当前输入源、前台应用、播放内容和精确亮屏状态。
 
 电视首次添加时必须已开机。控制口 TCP **6553**，发现 UDP **6537**。可直接填 IP。建议在路由器里固定地址。
 

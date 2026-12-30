@@ -44,6 +44,8 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": "button.ir_source, button.ir_ok",
                     "interval": "2",
+                    "ocr_keyword": " HDMI3 ; 机顶盒 ",
+                    "识别关键字": " HDMI3 , 暂无发现信号源 ",
                 },
             ]
         )
@@ -65,12 +67,34 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": ["button.ir_source", "button.ir_ok"],
                     "interval": 2.0,
+                    "识别关键字": "HDMI3, 暂无发现信号源",
                 },
             ],
         )
         self.assertEqual(sources.visible_source_names(parsed), ["HDMI 1"])
         self.assertEqual(sources.source_names(parsed), ["HDMI 1", "HDMI 2"])
         self.assertEqual(sources.find_source_index(parsed, "hdmi 2"), 1)
+        self.assertEqual(
+            sources.source_ocr_labels(parsed[0]),
+            (["HDMI 1"], False),
+        )
+        self.assertEqual(
+            sources.source_ocr_labels(parsed[1]),
+            (["HDMI3", "暂无发现信号源"], True),
+        )
+
+    def test_copy_sources_migrates_legacy_ocr_keyword(self) -> None:
+        parsed = sources.copy_sources(
+            [
+                {
+                    "name": "机顶盒",
+                    "buttons": ["source", "ok"],
+                    "ocr_keyword": "HDMI3",
+                }
+            ]
+        )
+        self.assertEqual(parsed[0]["识别关键字"], "HDMI3")
+        self.assertNotIn("ocr_keyword", parsed[0])
 
     def test_copy_sources_keeps_tcl_key_repeats(self) -> None:
         parsed = sources.copy_sources(
@@ -206,3 +230,12 @@ class SourceParseTests(unittest.TestCase):
 
     def test_go_back_attr_exists(self) -> None:
         self.assertEqual(sources.ATTR_GO_BACK, "go_back")
+
+    def test_resolve_reported_source_keeps_hidden_and_case(self) -> None:
+        names = ["HDMI 1", "HDMI 3", "AV"]
+        self.assertEqual(sources.resolve_reported_source("HDMI 1", names), "HDMI 1")
+        self.assertEqual(sources.resolve_reported_source("hdmi 1", names), "HDMI 1")
+        self.assertEqual(sources.resolve_reported_source("HDMI3", names), "HDMI 3")
+        self.assertIsNone(sources.resolve_reported_source("HDMI 2", names))
+        self.assertIsNone(sources.resolve_reported_source(None, names))
+        self.assertIsNone(sources.resolve_reported_source("", names))

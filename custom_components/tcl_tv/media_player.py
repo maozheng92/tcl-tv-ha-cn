@@ -13,13 +13,16 @@ from homeassistant.components.media_player import (
     MediaType,
 )
 from homeassistant.components.media_player.errors import BrowseError
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import TclTvConfigEntry
 from .entity import TclTvEntity, tv_errors
+from .hub import TclTvHub
 from .protocol import KEYS, PLAYBACK_KEY, TvApp, resolve_app_package
+from .sources import resolve_reported_source
 
 
 async def async_setup_entry(
@@ -30,7 +33,7 @@ async def async_setup_entry(
     async_add_entities([TclTvMediaPlayer(entry.runtime_data, entry, "media_player")])
 
 
-class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
+class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     """Power state is "the control session is up"; there is no other signal.
 
     Input sources are user-defined HDMI / AV names. Installed apps live in
@@ -39,6 +42,33 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
 
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.TV
+    _attr_source: str | None = None
+    _attr_source_list: list[str] = []
+
+    def __init__(self, hub: TclTvHub, entry: TclTvConfigEntry, key: str) -> None:
+        super().__init__(hub, entry, key)
+        self._apply_hub_source()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and not self.hub.selected_source:
+            restored = last.attributes.get("source")
+            if isinstance(restored, str) and restored.strip():
+                self.hub.selected_source = restored.strip()
+        self._apply_hub_source()
+
+    @callback
+    def _async_hub_updated(self) -> None:
+        self._apply_hub_source()
+        self.async_write_ha_state()
+
+    def _apply_hub_source(self) -> None:
+        # Sony Bravia: source is always a title from source_list. HomeKit TV
+        # only moves Active Identifier when attributes.source is in source_list.
+        names = list(self.hub.visible_source_names)
+        self._attr_source_list = names
+        self._attr_source = resolve_reported_source(self.hub.selected_source, names)
 
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
@@ -55,9 +85,17 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
             | MediaPlayerEntityFeature.PLAY_MEDIA
             | MediaPlayerEntityFeature.BROWSE_MEDIA
         )
-        if self.source_list:
+        if self._attr_source_list:
             features |= MediaPlayerEntityFeature.SELECT_SOURCE
         return features
+
+    @property
+    def source(self) -> str | None:
+        return self._attr_source
+
+    @property
+    def source_list(self) -> list[str] | None:
+        return self._attr_source_list
 
     @property
     def state(self) -> MediaPlayerState | None:
@@ -78,20 +116,13 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
         return self.hub.muted
 
     @property
-    def source(self) -> str | None:
-        selected = self.hub.selected_source
-        if selected in self.source_list:
-            return selected
-        return None
-
-    @property
-    def source_list(self) -> list[str]:
-        return self.hub.visible_source_names
-
-    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         info = self.hub.info
         attrs: dict[str, Any] = {}
+        # HA strips media_player.source while state is off. HomeKit reads
+        # attributes.source, so keep the canonical source_list name here.
+        if self._attr_source:
+            attrs["source"] = self._attr_source
         if info is not None:
             attrs["tcl_model"] = info.model
             attrs["tcl_app_version"] = info.app_version
@@ -105,6 +136,8 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
             attrs["power_on_command"] = self.hub.power_on_command
             if self.hub.power_on_device:
                 attrs["power_on_device"] = self.hub.power_on_device
+        if self.hub.ocr_url:
+            attrs["source_ocr"] = list(self.hub.ocr_texts)
         return attrs
 
     async def async_turn_on(self) -> None:
@@ -148,7 +181,7 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
             await self.hub.require_client().send_key(PLAYBACK_KEY)
 
     async def async_select_source(self, source: str) -> None:
-        names = self.source_list
+        names = list(self.source_list or [])
         if source not in names:
             raise ServiceValidationError(
                 f"Unknown source {source!r}; choose one of: {', '.join(names) or '(none)'}"

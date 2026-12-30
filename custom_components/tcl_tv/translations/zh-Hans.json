@@ -20,10 +20,11 @@
     "step": {
       "init": {
         "title": "TCL 电视选项",
-        "description": "红外开机：{power_on}\n输入源：{source_count} 个。点「保存」后才会写入。",
+        "description": "红外开机：{power_on}\n输入源：{source_count} 个。输入源识别：{ocr}\n点「保存」后才会写入。",
         "menu_options": {
           "power_on": "红外开机",
           "sources": "输入源",
+          "ocr": "输入源识别",
           "save": "保存"
         }
       },
@@ -51,6 +52,21 @@
         },
         "submit": "提交"
       },
+      "ocr": {
+        "title": "输入源识别",
+        "description": "控制口连上之后（不只是点开机）、以及切换输入源之后，截一张图发给 RapidOCR。调用与 curl -X POST \"http://192.168.1.1:9003/ocr\" -F \"file=@a.jpeg\" 相同。用 OSD 文字匹配已配置的输入源名称，作为 media_player 的 source。URL 留空则关闭。",
+        "data": {
+          "ocr_url": "RapidOCR API 地址",
+          "ocr_delay": "切源后等待",
+          "ocr_power_on_delay": "开机连上后等待"
+        },
+        "data_description": {
+          "ocr_url": "POST /ocr，表单字段 file（curl -F file=@图）。留空关闭识别。",
+          "ocr_delay": "等输入源 OSD 出现后再截图。",
+          "ocr_power_on_delay": "控制会话建立后再等一会，再截图。"
+        },
+        "submit": "提交"
+      },
       "sources": {
         "title": "输入源",
         "description": "手动命名 HDMI/AV 输入，并配置切换时要依次按下的本机按键和/或按钮实体（例如：输入源 → 右 → 确认）。隐藏的输入源仍可在此编辑，但不会出现在电视的输入源列表。当前：{source_names}",
@@ -68,11 +84,13 @@
         "description": "先填写名称。下一步选择用本集成按键还是按钮实体，再勾选内容，并为每一项填写重复次数。",
         "data": {
           "name": "名称",
+          "识别关键字": "识别关键字",
           "hidden": "从输入源列表中隐藏",
           "interval": "按键间隔"
         },
         "data_description": {
           "name": "出现在 media_player.select_source 中，例如 HDMI 1。",
+          "识别关键字": "截图 OSD 上用来识别此输入源的文字，多个用逗号分隔。留空则用名称匹配（例如 HDMI3 对应 HDMI 3）。",
           "hidden": "仍保留配置，但不显示在电视输入源列表。",
           "interval": "每次按下后等待的秒数（最后一次除外）。"
         },
@@ -91,12 +109,14 @@
         "description": "当前按键序列：{sequence}",
         "data": {
           "name": "名称",
+          "识别关键字": "识别关键字",
           "hidden": "从输入源列表中隐藏",
           "interval": "按键间隔",
           "edit_sequence": "重新设置按键序列"
         },
         "data_description": {
           "name": "出现在 media_player.select_source 中，例如 HDMI 1。",
+          "识别关键字": "截图 OSD 上用来识别此输入源的文字，多个用逗号分隔。留空则用名称匹配（例如 HDMI3 对应 HDMI 3）。",
           "hidden": "仍保留配置，但不显示在电视输入源列表。",
           "interval": "每次按下后等待的秒数（最后一次除外）。",
           "edit_sequence": "打开后将重新选择本集成按键或按钮实体，并为每一项填写重复次数。"
@@ -180,7 +200,8 @@
       "name_in_use": "这个输入源名称已经用过了。",
       "name_required": "请填写输入源名称。",
       "remote_required": "请选择红外遥控。",
-      "unknown_source": "列表里没有这个输入源。"
+      "unknown_source": "列表里没有这个输入源。",
+      "ocr_url_invalid": "请填写 http(s) 的 RapidOCR 地址，或留空关闭识别。"
     }
   }
 }

@@ -20,10 +20,11 @@
     "step": {
       "init": {
         "title": "TCL TV options",
-        "description": "IR power-on: {power_on}\nInput sources: {source_count}. Changes apply only after Save.",
+        "description": "IR power-on: {power_on}\nInput sources: {source_count}. Source OCR: {ocr}\nChanges apply only after Save.",
         "menu_options": {
           "power_on": "IR power-on",
           "sources": "Input sources",
+          "ocr": "Source OCR",
           "save": "Save"
         }
       },
@@ -51,6 +52,21 @@
         },
         "submit": "Submit"
       },
+      "ocr": {
+        "title": "Source OCR",
+        "description": "When the control session connects and after switching an input source, capture a screenshot and POST it like curl -X POST \"http://192.168.1.1:9003/ocr\" -F \"file=@a.jpeg\". Matched OSD text becomes media_player.source. Leave the URL empty to disable.",
+        "data": {
+          "ocr_url": "RapidOCR API URL",
+          "ocr_delay": "Delay after switching source",
+          "ocr_power_on_delay": "Delay after the TV connects"
+        },
+        "data_description": {
+          "ocr_url": "POST /ocr with multipart field file (curl -F file=@image). Empty disables OCR.",
+          "ocr_delay": "Wait for the source OSD after the last key, then screenshot.",
+          "ocr_power_on_delay": "Wait after the control session comes up, then screenshot."
+        },
+        "submit": "Submit"
+      },
       "sources": {
         "title": "Input sources",
         "description": "Named HDMI/AV inputs with a press sequence (this TV's keys and/or button entities, for example Source → Right → OK). Hidden sources stay in this list but not on the media player. Current: {source_names}",
@@ -68,11 +84,13 @@
         "description": "Name the input first. Next you choose this TV's keys or button entities, then how many times to press each one.",
         "data": {
           "name": "Name",
+          "识别关键字": "OCR keyword",
           "hidden": "Hide from source list",
           "interval": "Pause between presses"
         },
         "data_description": {
           "name": "Shown on media_player.select_source (for example HDMI 1).",
+          "识别关键字": "Text on the source OSD. Comma-separate several. Leave empty to match the source name (for example HDMI3 → HDMI 3).",
           "hidden": "Keep the source configured but omit it from the TV source list.",
           "interval": "Seconds to wait after each press except the last."
         },
@@ -91,12 +109,14 @@
         "description": "Current sequence: {sequence}",
         "data": {
           "name": "Name",
+          "识别关键字": "OCR keyword",
           "hidden": "Hide from source list",
           "interval": "Pause between presses",
           "edit_sequence": "Replace press sequence"
         },
         "data_description": {
           "name": "Shown on media_player.select_source (for example HDMI 1).",
+          "识别关键字": "Text on the source OSD. Comma-separate several. Leave empty to match the source name (for example HDMI3 → HDMI 3).",
           "hidden": "Keep the source configured but omit it from the TV source list.",
           "interval": "Seconds to wait after each press except the last.",
           "edit_sequence": "Turn on to pick TV keys or button entities again and set how many times each is pressed."
@@ -180,7 +200,8 @@
       "name_in_use": "That source name is already used.",
       "name_required": "Enter a source name.",
       "remote_required": "Select an IR remote.",
-      "unknown_source": "That source is not in the list."
+      "unknown_source": "That source is not in the list.",
+      "ocr_url_invalid": "Enter an http(s) RapidOCR URL, or leave empty to disable."
     }
   }
 }

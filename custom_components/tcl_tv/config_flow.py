@@ -34,6 +34,9 @@ from .const import (
     CONF_CLIENT_ID,
     CONF_MAC,
     CONF_MODEL,
+    CONF_OCR_DELAY,
+    CONF_OCR_POWER_ON_DELAY,
+    CONF_OCR_URL,
     CONF_POWER_ON_COMMAND,
     CONF_POWER_ON_DEVICE,
     CONF_POWER_ON_REMOTE,
@@ -55,6 +58,14 @@ from .ir_flow import (
     source_kind_label,
     tcl_key_choice_selector,
 )
+from .ocr import (
+    DEFAULT_OCR_DELAY,
+    DEFAULT_OCR_POWER_ON_DELAY,
+    MAX_OCR_DELAY,
+    normalize_ocr_url,
+    parse_ocr_delay,
+    saved_ocr_options,
+)
 from .protocol import TclTvClient, TclTvError, async_probe
 from .sources import (
     ATTR_ACTIONS,
@@ -65,6 +76,7 @@ from .sources import (
     ATTR_HIDDEN,
     ATTR_INTERVAL,
     ATTR_NAME,
+    ATTR_OCR_KEYWORD,
     DEFAULT_INTERVAL,
     KIND_BUTTON,
     KIND_KEY,
@@ -79,6 +91,8 @@ from .sources import (
     normalize_name,
     parse_button_ids,
     parse_interval,
+    ocr_keyword_raw,
+    parse_ocr_keywords,
     parse_repeat,
     saved_options,
     sequence_kind,
@@ -181,11 +195,22 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         remote = options.get(CONF_POWER_ON_REMOTE)
         command = options.get(CONF_POWER_ON_COMMAND)
         device = options.get(CONF_POWER_ON_DEVICE)
+        try:
+            ocr_url = normalize_ocr_url(options.get(CONF_OCR_URL))
+        except ValueError:
+            ocr_url = None
         self._data = {
             CONF_POWER_ON_REMOTE: remote if isinstance(remote, str) else None,
             CONF_POWER_ON_COMMAND: command if isinstance(command, str) else None,
             CONF_POWER_ON_DEVICE: device if isinstance(device, str) else None,
             CONF_SOURCES: copy_sources(options.get(CONF_SOURCES)),
+            CONF_OCR_URL: ocr_url,
+            CONF_OCR_DELAY: parse_ocr_delay(
+                options.get(CONF_OCR_DELAY), DEFAULT_OCR_DELAY
+            ),
+            CONF_OCR_POWER_ON_DELAY: parse_ocr_delay(
+                options.get(CONF_OCR_POWER_ON_DELAY), DEFAULT_OCR_POWER_ON_DELAY
+            ),
         }
         self._draft_ready = True
 
@@ -224,10 +249,12 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         else:
             power_on = "Wake-on-LAN"
         names = source_names(self._data[CONF_SOURCES])
+        ocr_url = self._data.get(CONF_OCR_URL)
         return {
             "power_on": power_on,
             "source_count": str(len(names)),
             "source_names": ", ".join(names) if names else "—",
+            "ocr": ocr_url if isinstance(ocr_url, str) and ocr_url else "—",
         }
 
     def _reset_source_seq(self) -> None:
@@ -250,12 +277,22 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         interval = (
             parse_interval(source.get(ATTR_INTERVAL)) if source else DEFAULT_INTERVAL
         )
+        keyword = ""
+        if source:
+            raw = ocr_keyword_raw(source)
+            if isinstance(raw, list):
+                keyword = ", ".join(
+                    part for part in (str(item).strip() for item in raw) if part
+                )
+            elif isinstance(raw, str):
+                keyword = raw.strip()
         name_field = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
         schema: dict[Any, Any] = {}
         if name:
             schema[vol.Required(ATTR_NAME, default=name)] = name_field
         else:
             schema[vol.Required(ATTR_NAME)] = name_field
+        schema[vol.Optional(ATTR_OCR_KEYWORD, default=keyword)] = name_field
         schema[vol.Required(ATTR_HIDDEN, default=hidden)] = BooleanSelector()
         schema[vol.Required(ATTR_INTERVAL, default=interval)] = NumberSelector(
             NumberSelectorConfig(
@@ -271,10 +308,12 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         return vol.Schema(schema)
 
     def _store_source_meta(self, user_input: dict[str, Any]) -> None:
+        keywords = parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
         self._source_meta = {
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(keywords),
         }
 
     def _source_meta_errors(self, user_input: dict[str, Any]) -> dict[str, str]:
@@ -350,6 +389,7 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             hidden=bool(meta[ATTR_HIDDEN]),
             buttons=list(self._seq_actions),
             interval=parse_interval(meta[ATTR_INTERVAL]),
+            ocr_keyword=meta.get(ATTR_OCR_KEYWORD),
         )
         if self._edit_index is None:
             self._data[CONF_SOURCES].append(preview)
@@ -368,7 +408,7 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         self._reset_source_seq()
         return self.async_show_menu(
             step_id="init",
-            menu_options=["power_on", "sources", "save"],
+            menu_options=["power_on", "sources", "ocr", "save"],
             description_placeholders=self._menu_placeholders(),
         )
 
@@ -376,7 +416,60 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         self._ensure_draft()
-        return self.async_create_entry(data=saved_options(self._data))
+        data = saved_options(self._data)
+        data.update(saved_ocr_options(self._data))
+        return self.async_create_entry(data=data)
+
+    async def async_step_ocr(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        self._ensure_draft()
+        errors: dict[str, str] = {}
+        current_url = self._data.get(CONF_OCR_URL)
+        current_url_s = current_url if isinstance(current_url, str) else ""
+        delay = parse_ocr_delay(self._data.get(CONF_OCR_DELAY), DEFAULT_OCR_DELAY)
+        power_delay = parse_ocr_delay(
+            self._data.get(CONF_OCR_POWER_ON_DELAY), DEFAULT_OCR_POWER_ON_DELAY
+        )
+        if user_input is not None:
+            if self._wants_back(user_input):
+                return await self.async_step_init()
+            try:
+                url = normalize_ocr_url(user_input.get(CONF_OCR_URL))
+            except ValueError:
+                errors[CONF_OCR_URL] = "ocr_url_invalid"
+                current_url_s = (
+                    user_input.get(CONF_OCR_URL)
+                    if isinstance(user_input.get(CONF_OCR_URL), str)
+                    else current_url_s
+                )
+            else:
+                self._data[CONF_OCR_URL] = url
+                self._data[CONF_OCR_DELAY] = parse_ocr_delay(
+                    user_input.get(CONF_OCR_DELAY), DEFAULT_OCR_DELAY
+                )
+                self._data[CONF_OCR_POWER_ON_DELAY] = parse_ocr_delay(
+                    user_input.get(CONF_OCR_POWER_ON_DELAY),
+                    DEFAULT_OCR_POWER_ON_DELAY,
+                )
+                return await self.async_step_init()
+        delay_field = NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                max=MAX_OCR_DELAY,
+                step=0.1,
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement="s",
+            )
+        )
+        schema: dict[Any, Any] = {
+            vol.Optional(CONF_OCR_URL, default=current_url_s): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.TEXT)
+            ),
+            vol.Required(CONF_OCR_DELAY, default=delay): delay_field,
+            vol.Required(CONF_OCR_POWER_ON_DELAY, default=power_delay): delay_field,
+        }
+        return self._show_form("ocr", schema, errors=errors)
 
     async def async_step_power_on(
         self, user_input: dict[str, Any] | None = None
@@ -501,6 +594,9 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(
+                parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
+            ),
         }
         errors = self._source_meta_errors(user_input)
         if errors:
@@ -562,6 +658,9 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(
+                parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
+            ),
             ATTR_BUTTONS: list(existing[ATTR_BUTTONS]),
         }
         errors = self._source_meta_errors(user_input)
