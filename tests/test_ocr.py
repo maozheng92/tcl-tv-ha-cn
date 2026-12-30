@@ -53,8 +53,41 @@ class OcrTests(unittest.TestCase):
         self.assertEqual(ocr.match_source(names, ["HDMI1"]), "HDMI 1")
         self.assertEqual(ocr.match_source(names, ["HDMI 11"]), "HDMI 11")
         self.assertEqual(ocr.match_source(names, ["输入源 HDMI2"]), None)
+        self.assertEqual(ocr.match_source(["HDMI 2", *names], ["输入源 HDMI2"]), "HDMI 2")
         self.assertEqual(ocr.match_source(names, ["av"]), "AV")
         self.assertIsNone(ocr.match_source(names, ["14:32", "TCL"]))
+
+    def test_match_hdmi3_no_signal_osd(self) -> None:
+        names = ["HDMI 1", "HDMI 2", "HDMI 3", "AV"]
+        texts = [
+            "screenshot.jpg",
+            "image",
+            "ocr",
+            "HDMI3暂无发现信号源",
+            "请检查外部设备是否已启动电源；请检查连接线缆是否完全插入端口",
+            "可尝试切换信号源或使用【HDMI诊断】进一步检测",
+            "切换信号源",
+            "HDMI诊断",
+            "HDMI3暂无发现信号源\n请检查外部设备是否已启动电源；请检查连接线缆是否完全插入端口\n可尝试切换信号源或使用【HDMI诊断】进一步检测\n切换信号源\nHDMI诊断",
+        ]
+        self.assertEqual(ocr.match_source(names, texts), "HDMI 3")
+        cleaned = ocr.clean_ocr_texts(texts)
+        self.assertNotIn("screenshot.jpg", cleaned)
+        self.assertNotIn("image", cleaned)
+        self.assertNotIn("ocr", cleaned)
+        self.assertEqual(cleaned[0], "HDMI3暂无发现信号源")
+
+    def test_texts_from_payload_skips_upload_metadata(self) -> None:
+        payload = {
+            "filename": "screenshot.jpg",
+            "content_type": "image/jpeg",
+            "0": {"rec_txt": "HDMI3暂无发现信号源", "score": 0.9},
+            "1": {"rec_txt": "HDMI诊断", "score": 0.8},
+        }
+        self.assertEqual(
+            ocr.texts_from_payload(payload),
+            ["HDMI3暂无发现信号源", "HDMI诊断"],
+        )
 
     def test_saved_ocr_options_omits_when_empty(self) -> None:
         self.assertEqual(ocr.saved_ocr_options({}), {})

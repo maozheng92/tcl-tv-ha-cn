@@ -272,8 +272,17 @@ def source_names(sources: list[dict[str, Any]]) -> list[str]:
     return [str(source[ATTR_NAME]) for source in sources]
 
 
+def fold_source_key(name: str) -> str:
+    """``HDMI 3`` and ``HDMI3`` both become ``hdmi3`` for HomeKit matching."""
+    return "".join(ch for ch in name.casefold() if ch.isalnum())
+
+
 def resolve_reported_source(selected: str | None, names: list[str]) -> str | None:
-    """Map a last-known / OCR name onto a configured source, or keep it."""
+    """Map a last-known / OCR name onto a configured source_list entry.
+
+    HomeKit only updates the TV input when ``source`` is an exact member of
+    ``source_list`` (same as Sony Bravia). Names not in the list are dropped.
+    """
     if not selected:
         return None
     if selected in names:
@@ -282,7 +291,13 @@ def resolve_reported_source(selected: str | None, names: list[str]) -> str | Non
     for name in names:
         if name.casefold() == folded:
             return name
-    return selected
+    key = fold_source_key(selected)
+    if not key:
+        return None
+    for name in names:
+        if fold_source_key(name) == key:
+            return name
+    return None
 
 
 def name_in_use(

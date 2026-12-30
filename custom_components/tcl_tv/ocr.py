@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse, urlunparse
@@ -25,6 +26,51 @@ OCR_HTTP_TIMEOUT = 30.0
 _BOUNDARY = "----TclTvRapidOcr7a3f"
 # curl -X POST .../ocr -F "file=@a.jpeg"
 OCR_FILE_FIELDS = ("file",)
+_HDMI_RE = re.compile(r"hdmi\s*(\d+)", re.IGNORECASE)
+_SKIP_PAYLOAD_KEYS = frozenset(
+    {
+        "filename",
+        "file",
+        "content_type",
+        "contenttype",
+        "media_type",
+        "mediatype",
+        "mimetype",
+        "mime",
+        "url",
+        "path",
+        "name",
+        "message",
+        "detail",
+        "error",
+        "code",
+        "status",
+        "success",
+        "elapsed",
+        "cost_ms",
+    }
+)
+_NOISE_VALUES = frozenset(
+    {
+        "image",
+        "ocr",
+        "file",
+        "jpeg",
+        "jpg",
+        "png",
+        "gif",
+        "webp",
+        "success",
+        "ok",
+        "true",
+        "false",
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+    }
+)
 
 
 class OcrError(Exception):
@@ -71,6 +117,43 @@ def fold_label(text: str) -> str:
     return "".join(ch for ch in text.casefold() if ch.isalnum())
 
 
+def is_ocr_noise(text: str) -> bool:
+    """Drop upload metadata that FastAPI OCR wrappers put in JSON."""
+    stripped = text.strip()
+    if not stripped:
+        return True
+    folded = stripped.casefold()
+    if folded in _NOISE_VALUES:
+        return True
+    if folded.endswith((".jpg", ".jpeg", ".png", ".gif", ".webp", ".bin")):
+        return True
+    return False
+
+
+def clean_ocr_texts(texts: list[str]) -> list[str]:
+    """Dedupe OSD lines and drop filename / content-type leftovers."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in texts:
+        text = raw.strip()
+        if is_ocr_noise(text) or text in seen:
+            continue
+        parts = [part.strip() for part in text.splitlines() if part.strip()]
+        if len(parts) > 1 and parts and all(part in seen for part in parts):
+            continue
+        seen.add(text)
+        for part in parts:
+            if not is_ocr_noise(part):
+                seen.add(part)
+        out.append(text)
+    return out
+
+
+def hdmi_tokens(text: str) -> set[str]:
+    """``HDMI3暂无发现信号源`` → ``hdmi3``."""
+    return {f"hdmi{match.group(1)}" for match in _HDMI_RE.finditer(text)}
+
+
 def texts_from_payload(payload: Any) -> list[str]:
     """Extract recognition strings from RapidOCRAPI JSON (and common forks)."""
     if payload is None:
@@ -85,7 +168,7 @@ def texts_from_payload(payload: Any) -> list[str]:
         numbered: list[tuple[int, str]] = []
         leftover: list[str] = []
         for key, value in payload.items():
-            if key in {"message", "detail", "error"}:
+            if str(key).casefold() in _SKIP_PAYLOAD_KEYS:
                 continue
             chunk = texts_from_payload(value)
             if not chunk:
@@ -98,7 +181,7 @@ def texts_from_payload(payload: Any) -> list[str]:
         if numbered:
             numbered.sort()
             return [text for _, text in numbered] + leftover
-        for key in ("data", "result", "results"):
+        for key in ("data", "result", "results", "texts", "text"):
             if key in payload:
                 return texts_from_payload(payload[key])
         return leftover
@@ -127,20 +210,29 @@ def texts_from_payload(payload: Any) -> list[str]:
 
 
 def match_source(names: list[str], texts: list[str]) -> str | None:
-    """Pick the configured source name that best matches OCR lines.
+    """Map OSD text onto a configured source name (HomeKit needs that exact string).
 
-    Longer names win so ``HDMI 1`` does not steal a hit meant for ``HDMI 11``.
+    ``HDMI3暂无发现信号源`` matches ``HDMI 3``. Longer names win so ``HDMI 1``
+    does not steal a hit meant for ``HDMI 11``.
     """
-    lines = [fold_label(text) for text in texts if fold_label(text)]
-    blob = "".join(lines)
+    cleaned = clean_ocr_texts(texts)
+    folded_lines = [fold_label(text) for text in cleaned if fold_label(text)]
+    hdmi_hits: set[str] = set()
+    for text in cleaned:
+        hdmi_hits |= hdmi_tokens(text)
     best: tuple[int, int, str] | None = None
     for name in names:
         key = fold_label(name)
         if not key:
             continue
-        if key in lines:
+        if key in folded_lines:
+            rank = (4, len(key), name)
+        elif key in hdmi_hits:
             rank = (3, len(key), name)
-        elif key == blob or (len(key) >= 3 and key in blob):
+        elif any(
+            line.startswith(key) and (len(line) == len(key) or not line[len(key)].isdigit())
+            for line in folded_lines
+        ):
             rank = (2, len(key), name)
         else:
             continue
@@ -268,7 +360,9 @@ def recognize_image(api_url: str, image: bytes, *, timeout: float = OCR_HTTP_TIM
             body = _multipart_body(image, filename, image_type, field_names)
             content_type = f"multipart/form-data; boundary={_BOUNDARY}"
         try:
-            return _parse_ocr_json(_post_ocr(url, body, content_type, timeout))
+            return clean_ocr_texts(
+                _parse_ocr_json(_post_ocr(url, body, content_type, timeout))
+            )
         except OcrError as err:
             last_error = err
             text = str(err)

@@ -20,8 +20,9 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import TclTvConfigEntry
 from .entity import TclTvEntity, tv_errors
+from .hub import TclTvHub
 from .protocol import KEYS, PLAYBACK_KEY, TvApp, resolve_app_package
-from .sources import resolve_reported_source, source_names
+from .sources import resolve_reported_source
 
 
 async def async_setup_entry(
@@ -42,7 +43,11 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.TV
     _attr_source: str | None = None
-    _attr_source_list: list[str] | None = None
+    _attr_source_list: list[str] = []
+
+    def __init__(self, hub: TclTvHub, entry: TclTvConfigEntry, key: str) -> None:
+        super().__init__(hub, entry, key)
+        self._apply_hub_source()
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -59,11 +64,11 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
         self.async_write_ha_state()
 
     def _apply_hub_source(self) -> None:
-        names = self.hub.visible_source_names
-        self._attr_source_list = names or None
-        self._attr_source = resolve_reported_source(
-            self.hub.selected_source, source_names(self.hub.sources)
-        )
+        # Sony Bravia: source is always a title from source_list. HomeKit TV
+        # only moves Active Identifier when attributes.source is in source_list.
+        names = list(self.hub.visible_source_names)
+        self._attr_source_list = names
+        self._attr_source = resolve_reported_source(self.hub.selected_source, names)
 
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
@@ -114,9 +119,9 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         info = self.hub.info
         attrs: dict[str, Any] = {}
-        # HA strips media_player.source while state is off; keep it here so
-        # the current input is still visible as an attribute.
-        if self._attr_source and self.state == MediaPlayerState.OFF:
+        # HA strips media_player.source while state is off. HomeKit reads
+        # attributes.source, so keep the canonical source_list name here.
+        if self._attr_source:
             attrs["source"] = self._attr_source
         if info is not None:
             attrs["tcl_model"] = info.model
