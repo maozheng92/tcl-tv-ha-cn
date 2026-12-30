@@ -272,6 +272,19 @@ def source_names(sources: list[dict[str, Any]]) -> list[str]:
     return [str(source[ATTR_NAME]) for source in sources]
 
 
+def resolve_reported_source(selected: str | None, names: list[str]) -> str | None:
+    """Map a last-known / OCR name onto a configured source, or keep it."""
+    if not selected:
+        return None
+    if selected in names:
+        return selected
+    folded = selected.casefold()
+    for name in names:
+        if name.casefold() == folded:
+            return name
+    return selected
+
+
 def name_in_use(
     sources: list[dict[str, Any]], name: str, *, exclude_index: int | None = None
 ) -> bool:

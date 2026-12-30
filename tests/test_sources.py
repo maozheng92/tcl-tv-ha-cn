@@ -206,3 +206,11 @@ class SourceParseTests(unittest.TestCase):
 
     def test_go_back_attr_exists(self) -> None:
         self.assertEqual(sources.ATTR_GO_BACK, "go_back")
+
+    def test_resolve_reported_source_keeps_hidden_and_case(self) -> None:
+        names = ["HDMI 1", "AV"]
+        self.assertEqual(sources.resolve_reported_source("HDMI 1", names), "HDMI 1")
+        self.assertEqual(sources.resolve_reported_source("hdmi 1", names), "HDMI 1")
+        self.assertEqual(sources.resolve_reported_source("HDMI 2", names), "HDMI 2")
+        self.assertIsNone(sources.resolve_reported_source(None, names))
+        self.assertIsNone(sources.resolve_reported_source("", names))

@@ -54,7 +54,7 @@
       },
       "ocr": {
         "title": "Source OCR",
-        "description": "After power-on and after switching an input source, capture a screenshot and send it to RapidOCR API. Matched OSD text becomes media_player.source. Leave the URL empty to disable. Example: http://192.168.1.10:9003/ocr",
+        "description": "When the control session connects and after switching an input source, capture a screenshot and send it to RapidOCR API. Matched OSD text becomes media_player.source. Leave the URL empty to disable. Example: http://192.168.1.10:9003/ocr",
         "data": {
           "ocr_url": "RapidOCR API URL",
           "ocr_delay": "Delay after switching source",

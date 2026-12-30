@@ -54,7 +54,7 @@
       },
       "ocr": {
         "title": "输入源识别",
-        "description": "开机连上之后、以及切换输入源之后，截一张图发给 RapidOCR API，用 OSD 上的文字匹配已配置的输入源名称，作为 media_player 的 source。URL 留空则关闭。例如：http://192.168.1.10:9003/ocr",
+        "description": "控制口连上之后（不只是点开机）、以及切换输入源之后，截一张图发给 RapidOCR API，用 OSD 上的文字匹配已配置的输入源名称，作为 media_player 的 source。URL 留空则关闭。例如：http://192.168.1.10:9003/ocr",
         "data": {
           "ocr_url": "RapidOCR API 地址",
           "ocr_delay": "切源后等待",

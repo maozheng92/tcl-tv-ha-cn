@@ -31,7 +31,6 @@ from .const import (
 from .ocr import (
     DEFAULT_OCR_DELAY,
     DEFAULT_OCR_POWER_ON_DELAY,
-    OCR_CONNECT_WAIT,
     OcrError,
     match_source,
     normalize_ocr_url,
@@ -196,6 +195,7 @@ class TclTvHub:
             _LOGGER.warning("TV %s did not list its apps: %s", self.host, err)
         else:
             self._notify()
+        self._schedule_ocr_after_connect()
         while client.connected:
             changed = False
             try:
@@ -271,7 +271,6 @@ class TclTvHub:
                 "No IR power-on remote configured and no MAC for Wake-on-LAN"
             )
         self._retry_now.set()
-        self._schedule_ocr_after_power_on()
 
     async def async_press_source_buttons(self, name: str) -> None:
         """Run the configured T-Cast key / button sequence for one input source."""
@@ -337,33 +336,18 @@ class TclTvHub:
         )
         return item
 
-    def _schedule_ocr_after_power_on(self) -> None:
+    def _schedule_ocr_after_connect(self) -> None:
+        """Read the source OSD once the control session is up (any power-on path)."""
         if not self.ocr_url:
             return
         self._ocr_gen += 1
         generation = self._ocr_gen
         self.entry.async_create_background_task(
             self.hass,
-            self._ocr_after_power_on(generation),
-            f"tcl_tv ocr after on {self.host}",
-        )
-
-    async def _ocr_after_power_on(self, generation: int) -> None:
-        deadline = asyncio.get_running_loop().time() + OCR_CONNECT_WAIT
-        while not self.connected:
-            if self._stopping or generation != self._ocr_gen:
-                return
-            if asyncio.get_running_loop().time() >= deadline:
-                _LOGGER.debug(
-                    "TV %s did not connect in time for source OCR after power-on",
-                    self.host,
-                )
-                return
-            await asyncio.sleep(0.5)
-        if generation != self._ocr_gen:
-            return
-        await self.async_refresh_source_from_ocr(
-            delay=self.ocr_power_on_delay, generation=generation
+            self.async_refresh_source_from_ocr(
+                delay=self.ocr_power_on_delay, generation=generation
+            ),
+            f"tcl_tv ocr on connect {self.host}",
         )
 
     async def async_refresh_source_from_ocr(

@@ -1,9 +1,9 @@
 """Call a local RapidOCR API and match OSD text to configured source names.
 
-T-Cast has no HDMI inventory. After power-on or ``select_source``, the
-integration screenshots the OSD and POSTs it to RapidOCRAPI
-(``POST /ocr``, ``image_file`` multipart). Matched names become
-``media_player.source``.
+T-Cast has no HDMI inventory. After the control session connects or
+``select_source``, the integration screenshots the OSD and POSTs it to
+RapidOCRAPI (``POST /ocr``, ``image_file`` multipart). Matched names
+become ``media_player.source``.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ DEFAULT_OCR_DELAY = 2.0
 DEFAULT_OCR_POWER_ON_DELAY = 5.0
 MAX_OCR_DELAY = 30.0
 OCR_HTTP_TIMEOUT = 30.0
-OCR_CONNECT_WAIT = 45.0
 _BOUNDARY = "----TclTvRapidOcr7a3f"
 
 
