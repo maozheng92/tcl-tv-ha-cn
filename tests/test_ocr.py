@@ -97,7 +97,7 @@ class OcrTests(unittest.TestCase):
         self.assertEqual(request.full_url, "http://127.0.0.1:9003/ocr")
         data = request.data or b""
         self.assertIn(b'name="file"', data)
-        self.assertIn(b'name="image_file"', data)
+        self.assertNotIn(b'name="image_file"', data)
         self.assertIn(b"screenshot.png", data)
 
     def test_missing_body_fields_fastapi_file(self) -> None:

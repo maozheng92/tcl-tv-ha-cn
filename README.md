@@ -15,7 +15,13 @@
 
 输入源：T-Cast **不能**枚举 HDMI 口。在同一配置菜单的 **输入源** 中手动添加、修改、删除、隐藏，并**列出全部输入源拖动排序**。每个输入源的按键序列先选类型（本集成按键或按钮实体），再勾选内容，然后为每一项填写重复次数（例如：输入源 ×1 → 右 ×2 → 确认 ×1）。可再追加另一组，以便本机键和按钮实体混用。`select_source` 只列出未隐藏的自定义输入源。
 
-输入源状态：协议没有当前 HDMI 回报。可在选项 **输入源识别** 里填写已搭建的 [RapidOCR API](https://github.com/RapidAI/RapidOCRAPI) 地址（`POST /ocr`，例如 `http://192.168.1.10:9003/ocr`）。控制口连上之后（不只是点 `media_player.turn_on`）、以及每次 `select_source` 之后，集成会截图（OSD 仍可见、视频层常为黑屏），把图发给 RapidOCR，用识别文字匹配已配置的输入源名称（`HDMI 1` 与 `HDMI1` 视为相同），写入 `media_player.source`。截图以 multipart 同时带 `file` 和 `image_file`（不少 FastAPI 封装只要 `file`；官方 RapidOCRAPI 用 `image_file`，也接受 `image_data`）。关机时 Home Assistant 会藏掉标准 `source` 字段，集成把它保留在实体属性里；重启后恢复上次的源名。原始识别结果在属性 `source_ocr`。URL 留空则关闭；切源失败时仍保留刚才按下的源名。视频层截成黑屏不影响 OSD 文字识别。
+输入源状态：协议没有当前 HDMI 回报。可在选项 **输入源识别** 里填写 RapidOCR 地址（例如 `http://192.168.1.1:9003/ocr`）。控制口连上之后（不只是点 `media_player.turn_on`）、以及每次 `select_source` 之后，集成会截图（OSD 仍可见、视频层常为黑屏），按下述方式发给 RapidOCR，用识别文字匹配已配置的输入源名称（`HDMI 1` 与 `HDMI1` 视为相同），写入 `media_player.source`：
+
+```bash
+curl -X POST "http://192.168.1.1:9003/ocr" -F "file=@a.jpeg"
+```
+
+表单字段是 `file`。若服务端 422 要求其它字段名（如官方 RapidOCRAPI 的 `image_file` / `image_data`），会再试一次。关机时 Home Assistant 会藏掉标准 `source` 字段，集成把它保留在实体属性里；重启后恢复上次的源名。原始识别结果在属性 `source_ocr`。URL 留空则关闭；切源失败时仍保留刚才按下的源名。视频层截成黑屏不影响 OSD 文字识别。
 
 已安装应用**不出现在输入源列表**（与官方 Sony Bravia 集成相同）：在媒体播放器的 **媒体浏览器 → Applications** 里打开，或用 `media_player.play_media`（`media_content_type: app`）。
 

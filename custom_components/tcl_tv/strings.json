@@ -54,14 +54,14 @@
       },
       "ocr": {
         "title": "Source OCR",
-        "description": "When the control session connects and after switching an input source, capture a screenshot and send it to RapidOCR API. Matched OSD text becomes media_player.source. Leave the URL empty to disable. Example: http://192.168.1.10:9003/ocr",
+        "description": "When the control session connects and after switching an input source, capture a screenshot and POST it like curl -X POST \"http://192.168.1.1:9003/ocr\" -F \"file=@a.jpeg\". Matched OSD text becomes media_player.source. Leave the URL empty to disable.",
         "data": {
           "ocr_url": "RapidOCR API URL",
           "ocr_delay": "Delay after switching source",
           "ocr_power_on_delay": "Delay after the TV connects"
         },
         "data_description": {
-          "ocr_url": "POST /ocr with multipart field file or image_file. Empty disables OCR.",
+          "ocr_url": "POST /ocr with multipart field file (curl -F file=@image). Empty disables OCR.",
           "ocr_delay": "Wait for the source OSD after the last key, then screenshot.",
           "ocr_power_on_delay": "Wait after the control session comes up, then screenshot."
         },

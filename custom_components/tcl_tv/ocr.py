@@ -1,9 +1,11 @@
 """Call a local RapidOCR API and match OSD text to configured source names.
 
 T-Cast has no HDMI inventory. After the control session connects or
-``select_source``, the integration screenshots the OSD and POSTs it to
-RapidOCR (``POST /ocr``). Common FastAPI field names are ``file`` and
-``image_file``; official RapidOCRAPI also accepts ``image_data`` (base64).
+``select_source``, the integration screenshots the OSD and POSTs it like::
+
+    curl -X POST "http://host:9003/ocr" -F "file=@screenshot.jpeg"
+
+A 422 listing another field (``image_file``, ``image_data``) retries once.
 Matched names become ``media_player.source``.
 """
 
@@ -21,8 +23,8 @@ DEFAULT_OCR_POWER_ON_DELAY = 5.0
 MAX_OCR_DELAY = 30.0
 OCR_HTTP_TIMEOUT = 30.0
 _BOUNDARY = "----TclTvRapidOcr7a3f"
-# FastAPI tutorials use ``file``; RapidOCRAPI uses ``image_file``.
-OCR_FILE_FIELDS = ("file", "image_file")
+# curl -X POST .../ocr -F "file=@a.jpeg"
+OCR_FILE_FIELDS = ("file",)
 
 
 class OcrError(Exception):
@@ -242,12 +244,7 @@ def _parse_ocr_json(raw: bytes) -> list[str]:
 
 
 def recognize_image(api_url: str, image: bytes, *, timeout: float = OCR_HTTP_TIMEOUT) -> list[str]:
-    """POST the screenshot and return recognized strings.
-
-    Sends both ``file`` and ``image_file`` so FastAPI servers that require
-    ``file`` and official RapidOCRAPI both work. A 422 listing a missing
-    field retries once with that name (including ``image_data`` base64).
-    """
+    """POST the screenshot as ``curl -F file=@image`` and return strings."""
     url = normalize_ocr_url(api_url)
     if not url:
         return []
