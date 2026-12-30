@@ -129,7 +129,7 @@ class FlowAssetTests(unittest.TestCase):
 
     def test_version_and_no_legacy_www(self) -> None:
         manifest = _load("manifest.json")
-        self.assertEqual(manifest["version"], "1.1.1")
+        self.assertEqual(manifest["version"], "1.1.2")
         self.assertEqual(
             _load("translations/zh-Hans.json")["entity"]["remote"]["remote"]["name"],
             "遥控器",
@@ -141,6 +141,7 @@ class FlowAssetTests(unittest.TestCase):
         self.assertNotIn(
             "features |= MediaPlayerEntityFeature.SELECT_SOURCE", media_py
         )
+        self.assertNotIn("_attr_assumed_state", media_py)
         self.assertEqual(
             _load("translations/zh-Hans.json")["options"]["step"]["init"]["menu_options"][
                 "ocr"
