@@ -209,11 +209,39 @@ def texts_from_payload(payload: Any) -> list[str]:
     return []
 
 
-def match_source(names: list[str], texts: list[str]) -> str | None:
-    """Map OSD text onto a configured source name (HomeKit needs that exact string).
+def _label_rank(
+    label: str,
+    folded_lines: list[str],
+    hdmi_hits: set[str],
+    *,
+    allow_substring: bool,
+) -> tuple[int, int] | None:
+    key = fold_label(label)
+    if not key:
+        return None
+    if key in folded_lines:
+        return (4, len(key))
+    if key in hdmi_hits:
+        return (3, len(key))
+    if any(
+        line.startswith(key) and (len(line) == len(key) or not line[len(key)].isdigit())
+        for line in folded_lines
+    ):
+        return (2, len(key))
+    if allow_substring and len(key) >= 2 and any(key in line for line in folded_lines):
+        return (1, len(key))
+    return None
 
-    ``HDMI3暂无发现信号源`` matches ``HDMI 3``. Longer names win so ``HDMI 1``
-    does not steal a hit meant for ``HDMI 11``.
+
+def match_source_labels(
+    entries: list[tuple[str, list[str], bool]], texts: list[str]
+) -> str | None:
+    """Map OSD text onto a source name using per-source labels.
+
+    Each entry is ``(source_name, labels, allow_substring)``. Custom OCR
+    keywords set ``allow_substring``; empty keywords keep the source name
+    and the built-in HDMI / exact-line rules. Longer labels win so
+    ``HDMI 1`` does not steal a hit meant for ``HDMI 11``.
     """
     cleaned = clean_ocr_texts(texts)
     folded_lines = [fold_label(text) for text in cleaned if fold_label(text)]
@@ -221,24 +249,26 @@ def match_source(names: list[str], texts: list[str]) -> str | None:
     for text in cleaned:
         hdmi_hits |= hdmi_tokens(text)
     best: tuple[int, int, str] | None = None
-    for name in names:
-        key = fold_label(name)
-        if not key:
-            continue
-        if key in folded_lines:
-            rank = (4, len(key), name)
-        elif key in hdmi_hits:
-            rank = (3, len(key), name)
-        elif any(
-            line.startswith(key) and (len(line) == len(key) or not line[len(key)].isdigit())
-            for line in folded_lines
-        ):
-            rank = (2, len(key), name)
-        else:
-            continue
-        if best is None or rank[:2] > best[:2]:
-            best = rank
+    for name, labels, allow_substring in entries:
+        for label in labels:
+            rank = _label_rank(
+                label, folded_lines, hdmi_hits, allow_substring=allow_substring
+            )
+            if rank is None:
+                continue
+            scored = (rank[0], rank[1], name)
+            if best is None or scored[:2] > best[:2]:
+                best = scored
     return None if best is None else best[2]
+
+
+def match_source(names: list[str], texts: list[str]) -> str | None:
+    """Map OSD text onto a configured source name (HomeKit needs that exact string).
+
+    ``HDMI3暂无发现信号源`` matches ``HDMI 3``. Longer names win so ``HDMI 1``
+    does not steal a hit meant for ``HDMI 11``.
+    """
+    return match_source_labels([(name, [name], False) for name in names], texts)
 
 
 def missing_body_fields(detail: str) -> list[str]:

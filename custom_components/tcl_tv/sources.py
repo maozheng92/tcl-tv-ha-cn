@@ -13,6 +13,7 @@ ATTR_NAME = "name"
 ATTR_HIDDEN = "hidden"
 ATTR_BUTTONS = "buttons"
 ATTR_INTERVAL = "interval"
+ATTR_OCR_KEYWORD = "ocr_keyword"
 ATTR_ACTIONS = "actions"
 ATTR_ADD_MORE = "add_more"
 ATTR_EDIT_SEQUENCE = "edit_sequence"
@@ -194,6 +195,22 @@ def sequence_kind(raw: Any) -> str | None:
     return None
 
 
+def parse_ocr_keywords(raw: Any) -> list[str]:
+    """Optional OSD match strings; empty means fall back to the source name."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for token in _token_list(raw):
+        text = normalize_name(token)
+        if not text:
+            continue
+        key = text.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(text)
+    return out
+
+
 def parse_interval(raw: Any) -> float:
     if raw is None or raw == "":
         return DEFAULT_INTERVAL
@@ -224,14 +241,16 @@ def copy_sources(raw: Any) -> list[dict[str, Any]]:
         if not buttons:
             continue
         seen.add(name.casefold())
-        out.append(
-            {
-                ATTR_NAME: name,
-                ATTR_HIDDEN: bool(item.get(ATTR_HIDDEN)),
-                ATTR_BUTTONS: buttons,
-                ATTR_INTERVAL: parse_interval(item.get(ATTR_INTERVAL)),
-            }
-        )
+        row: dict[str, Any] = {
+            ATTR_NAME: name,
+            ATTR_HIDDEN: bool(item.get(ATTR_HIDDEN)),
+            ATTR_BUTTONS: buttons,
+            ATTR_INTERVAL: parse_interval(item.get(ATTR_INTERVAL)),
+        }
+        keywords = parse_ocr_keywords(item.get(ATTR_OCR_KEYWORD))
+        if keywords:
+            row[ATTR_OCR_KEYWORD] = ", ".join(keywords)
+        out.append(row)
     return out
 
 
@@ -241,13 +260,30 @@ def source_payload(
     hidden: bool,
     buttons: list[str],
     interval: float,
+    ocr_keyword: Any = None,
 ) -> dict[str, Any]:
-    return {
+    row: dict[str, Any] = {
         ATTR_NAME: name,
         ATTR_HIDDEN: bool(hidden),
         ATTR_BUTTONS: list(buttons),
         ATTR_INTERVAL: parse_interval(interval),
     }
+    keywords = parse_ocr_keywords(ocr_keyword)
+    if keywords:
+        row[ATTR_OCR_KEYWORD] = ", ".join(keywords)
+    return row
+
+
+def source_ocr_labels(source: dict[str, Any]) -> tuple[list[str], bool]:
+    """Labels to match against OCR, and whether substring match is allowed.
+
+    Custom keywords use substring match. Empty keywords keep the source name
+    and the built-in HDMI / exact-line rules.
+    """
+    keywords = parse_ocr_keywords(source.get(ATTR_OCR_KEYWORD))
+    if keywords:
+        return keywords, True
+    return [str(source[ATTR_NAME])], False
 
 
 def find_source_index(sources: list[dict[str, Any]], name: str) -> int | None:

@@ -76,6 +76,7 @@ from .sources import (
     ATTR_HIDDEN,
     ATTR_INTERVAL,
     ATTR_NAME,
+    ATTR_OCR_KEYWORD,
     DEFAULT_INTERVAL,
     KIND_BUTTON,
     KIND_KEY,
@@ -90,6 +91,7 @@ from .sources import (
     normalize_name,
     parse_button_ids,
     parse_interval,
+    parse_ocr_keywords,
     parse_repeat,
     saved_options,
     sequence_kind,
@@ -274,12 +276,22 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         interval = (
             parse_interval(source.get(ATTR_INTERVAL)) if source else DEFAULT_INTERVAL
         )
+        keyword = ""
+        if source:
+            raw = source.get(ATTR_OCR_KEYWORD, "")
+            if isinstance(raw, list):
+                keyword = ", ".join(
+                    part for part in (str(item).strip() for item in raw) if part
+                )
+            elif isinstance(raw, str):
+                keyword = raw.strip()
         name_field = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
         schema: dict[Any, Any] = {}
         if name:
             schema[vol.Required(ATTR_NAME, default=name)] = name_field
         else:
             schema[vol.Required(ATTR_NAME)] = name_field
+        schema[vol.Optional(ATTR_OCR_KEYWORD, default=keyword)] = name_field
         schema[vol.Required(ATTR_HIDDEN, default=hidden)] = BooleanSelector()
         schema[vol.Required(ATTR_INTERVAL, default=interval)] = NumberSelector(
             NumberSelectorConfig(
@@ -295,10 +307,12 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         return vol.Schema(schema)
 
     def _store_source_meta(self, user_input: dict[str, Any]) -> None:
+        keywords = parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
         self._source_meta = {
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(keywords),
         }
 
     def _source_meta_errors(self, user_input: dict[str, Any]) -> dict[str, str]:
@@ -374,6 +388,7 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             hidden=bool(meta[ATTR_HIDDEN]),
             buttons=list(self._seq_actions),
             interval=parse_interval(meta[ATTR_INTERVAL]),
+            ocr_keyword=meta.get(ATTR_OCR_KEYWORD),
         )
         if self._edit_index is None:
             self._data[CONF_SOURCES].append(preview)
@@ -578,6 +593,9 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(
+                parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
+            ),
         }
         errors = self._source_meta_errors(user_input)
         if errors:
@@ -639,6 +657,9 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
             ATTR_NAME: normalize_name(user_input.get(ATTR_NAME)),
             ATTR_HIDDEN: bool(user_input.get(ATTR_HIDDEN)),
             ATTR_INTERVAL: parse_interval(user_input.get(ATTR_INTERVAL)),
+            ATTR_OCR_KEYWORD: ", ".join(
+                parse_ocr_keywords(user_input.get(ATTR_OCR_KEYWORD))
+            ),
             ATTR_BUTTONS: list(existing[ATTR_BUTTONS]),
         }
         errors = self._source_meta_errors(user_input)

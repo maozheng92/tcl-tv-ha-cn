@@ -62,6 +62,7 @@ class FlowAssetTests(unittest.TestCase):
             self.assertEqual(zh["options"]["step"][step_id]["submit"], "提交")
         hidden = zh["options"]["step"]["source_add"]["data"]["hidden"]
         self.assertEqual(hidden, "从输入源列表中隐藏")
+        self.assertEqual(zh["options"]["step"]["source_add"]["data"]["ocr_keyword"], "识别关键字")
         self.assertNotIn("go_back_choice", zh.get("selector", {}))
 
     def test_strings_and_en_match_source_ux(self) -> None:
@@ -81,6 +82,7 @@ class FlowAssetTests(unittest.TestCase):
             )
             self.assertEqual(step["source_add"]["data"]["hidden"], "Hide from source list")
             self.assertEqual(step["source_add"]["data"]["name"], "Name")
+            self.assertEqual(step["source_add"]["data"]["ocr_keyword"], "OCR keyword")
             self.assertEqual(step["source_reorder"]["data"]["source_order"], "Order")
             for step_id in _FORM_STEPS:
                 self.assertNotIn("go_back", step[step_id].get("data", {}))

@@ -33,7 +33,7 @@ from .ocr import (
     DEFAULT_OCR_POWER_ON_DELAY,
     OcrError,
     clean_ocr_texts,
-    match_source,
+    match_source_labels,
     normalize_ocr_url,
     parse_ocr_delay,
     recognize_image,
@@ -60,7 +60,7 @@ from .sources import (
     classify_source_action,
     copy_sources,
     find_source_index,
-    source_names,
+    source_ocr_labels,
     visible_source_names,
 )
 
@@ -374,10 +374,14 @@ class TclTvHub:
         if generation != self._ocr_gen:
             return
         self.ocr_texts = clean_ocr_texts(texts)
-        visible = visible_source_names(self.sources)
-        matched = match_source(visible, self.ocr_texts) or match_source(
-            source_names(self.sources), self.ocr_texts
-        )
+        visible = set(visible_source_names(self.sources))
+        entries = [
+            (str(source[ATTR_NAME]), *source_ocr_labels(source))
+            for source in self.sources
+        ]
+        matched = match_source_labels(
+            [entry for entry in entries if entry[0] in visible], self.ocr_texts
+        ) or match_source_labels(entries, self.ocr_texts)
         if matched:
             self.selected_source = matched
             _LOGGER.debug(

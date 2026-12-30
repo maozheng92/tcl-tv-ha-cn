@@ -84,11 +84,13 @@
         "description": "先填写名称。下一步选择用本集成按键还是按钮实体，再勾选内容，并为每一项填写重复次数。",
         "data": {
           "name": "名称",
+          "ocr_keyword": "识别关键字",
           "hidden": "从输入源列表中隐藏",
           "interval": "按键间隔"
         },
         "data_description": {
           "name": "出现在 media_player.select_source 中，例如 HDMI 1。",
+          "ocr_keyword": "截图 OSD 上用来识别此输入源的文字，多个用逗号分隔。留空则用名称匹配（例如 HDMI3 对应 HDMI 3）。",
           "hidden": "仍保留配置，但不显示在电视输入源列表。",
           "interval": "每次按下后等待的秒数（最后一次除外）。"
         },
@@ -107,12 +109,14 @@
         "description": "当前按键序列：{sequence}",
         "data": {
           "name": "名称",
+          "ocr_keyword": "识别关键字",
           "hidden": "从输入源列表中隐藏",
           "interval": "按键间隔",
           "edit_sequence": "重新设置按键序列"
         },
         "data_description": {
           "name": "出现在 media_player.select_source 中，例如 HDMI 1。",
+          "ocr_keyword": "截图 OSD 上用来识别此输入源的文字，多个用逗号分隔。留空则用名称匹配（例如 HDMI3 对应 HDMI 3）。",
           "hidden": "仍保留配置，但不显示在电视输入源列表。",
           "interval": "每次按下后等待的秒数（最后一次除外）。",
           "edit_sequence": "打开后将重新选择本集成按键或按钮实体，并为每一项填写重复次数。"

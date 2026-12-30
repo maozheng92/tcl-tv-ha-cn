@@ -84,11 +84,13 @@
         "description": "Name the input first. Next you choose this TV's keys or button entities, then how many times to press each one.",
         "data": {
           "name": "Name",
+          "ocr_keyword": "OCR keyword",
           "hidden": "Hide from source list",
           "interval": "Pause between presses"
         },
         "data_description": {
           "name": "Shown on media_player.select_source (for example HDMI 1).",
+          "ocr_keyword": "Text on the source OSD. Comma-separate several. Leave empty to match the source name (for example HDMI3 → HDMI 3).",
           "hidden": "Keep the source configured but omit it from the TV source list.",
           "interval": "Seconds to wait after each press except the last."
         },
@@ -107,12 +109,14 @@
         "description": "Current sequence: {sequence}",
         "data": {
           "name": "Name",
+          "ocr_keyword": "OCR keyword",
           "hidden": "Hide from source list",
           "interval": "Pause between presses",
           "edit_sequence": "Replace press sequence"
         },
         "data_description": {
           "name": "Shown on media_player.select_source (for example HDMI 1).",
+          "ocr_keyword": "Text on the source OSD. Comma-separate several. Leave empty to match the source name (for example HDMI3 → HDMI 3).",
           "hidden": "Keep the source configured but omit it from the TV source list.",
           "interval": "Seconds to wait after each press except the last.",
           "edit_sequence": "Turn on to pick TV keys or button entities again and set how many times each is pressed."

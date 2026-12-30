@@ -44,6 +44,7 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": "button.ir_source, button.ir_ok",
                     "interval": "2",
+                    "ocr_keyword": " HDMI3 , 暂无发现信号源 ",
                 },
             ]
         )
@@ -65,12 +66,21 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": ["button.ir_source", "button.ir_ok"],
                     "interval": 2.0,
+                    "ocr_keyword": "HDMI3, 暂无发现信号源",
                 },
             ],
         )
         self.assertEqual(sources.visible_source_names(parsed), ["HDMI 1"])
         self.assertEqual(sources.source_names(parsed), ["HDMI 1", "HDMI 2"])
         self.assertEqual(sources.find_source_index(parsed, "hdmi 2"), 1)
+        self.assertEqual(
+            sources.source_ocr_labels(parsed[0]),
+            (["HDMI 1"], False),
+        )
+        self.assertEqual(
+            sources.source_ocr_labels(parsed[1]),
+            (["HDMI3", "暂无发现信号源"], True),
+        )
 
     def test_copy_sources_keeps_tcl_key_repeats(self) -> None:
         parsed = sources.copy_sources(

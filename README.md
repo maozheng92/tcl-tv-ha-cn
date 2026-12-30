@@ -21,7 +21,7 @@
 curl -X POST "http://192.168.1.1:9003/ocr" -F "file=@a.jpeg"
 ```
 
-表单字段是 `file`。若服务端 422 要求其它字段名（如官方 RapidOCRAPI 的 `image_file` / `image_data`），会再试一次。OSD 上的 `HDMI3暂无发现信号源` 会对应到配置里的 **`HDMI 3`**（与官方 Sony Bravia 一样：`source` 必须是 `source_list` 里的原名，HomeKit 电视输入源才跟得上）。关机时 Home Assistant 会藏掉标准 `source` 字段，集成把它保留在实体属性里；重启后恢复上次的源名。原始识别结果在属性 `source_ocr`。URL 留空则关闭；切源失败时仍保留刚才按下的源名。视频层截成黑屏不影响 OSD 文字识别。
+表单字段是 `file`。若服务端 422 要求其它字段名（如官方 RapidOCRAPI 的 `image_file` / `image_data`），会再试一次。OSD 上的 `HDMI3暂无发现信号源` 会对应到配置里的 **`HDMI 3`**（与官方 Sony Bravia 一样：`source` 必须是 `source_list` 里的原名，HomeKit 电视输入源才跟得上）。每个输入源可另填 **识别关键字**（多个用逗号分隔）；留空则仍用名称匹配。关机时 Home Assistant 会藏掉标准 `source` 字段，集成把它保留在实体属性里；重启后恢复上次的源名。原始识别结果在属性 `source_ocr`。URL 留空则关闭；切源失败时仍保留刚才按下的源名。视频层截成黑屏不影响 OSD 文字识别。
 
 已安装应用**不出现在输入源列表**（与官方 Sony Bravia 集成相同）：在媒体播放器的 **媒体浏览器 → Applications** 里打开，或用 `media_player.play_media`（`media_content_type: app`）。
 

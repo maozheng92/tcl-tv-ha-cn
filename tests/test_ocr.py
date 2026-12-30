@@ -71,6 +71,16 @@ class OcrTests(unittest.TestCase):
             "HDMI3暂无发现信号源\n请检查外部设备是否已启动电源；请检查连接线缆是否完全插入端口\n可尝试切换信号源或使用【HDMI诊断】进一步检测\n切换信号源\nHDMI诊断",
         ]
         self.assertEqual(ocr.match_source(names, texts), "HDMI 3")
+
+    def test_match_custom_keyword_not_source_name(self) -> None:
+        texts = ["HDMI3暂无发现信号源", "切换信号源"]
+        self.assertEqual(
+            ocr.match_source_labels(
+                [("机顶盒", ["HDMI3", "暂无发现信号源"], True)], texts
+            ),
+            "机顶盒",
+        )
+        self.assertIsNone(ocr.match_source(["机顶盒"], texts))
         cleaned = ocr.clean_ocr_texts(texts)
         self.assertNotIn("screenshot.jpg", cleaned)
         self.assertNotIn("image", cleaned)
