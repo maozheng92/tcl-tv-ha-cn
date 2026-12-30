@@ -105,6 +105,8 @@ class TclTvMediaPlayer(TclTvEntity, MediaPlayerEntity):
             attrs["power_on_command"] = self.hub.power_on_command
             if self.hub.power_on_device:
                 attrs["power_on_device"] = self.hub.power_on_device
+        if self.hub.ocr_url:
+            attrs["source_ocr"] = list(self.hub.ocr_texts)
         return attrs
 
     async def async_turn_on(self) -> None:

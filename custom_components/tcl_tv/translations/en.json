@@ -20,10 +20,11 @@
     "step": {
       "init": {
         "title": "TCL TV options",
-        "description": "IR power-on: {power_on}\nInput sources: {source_count}. Changes apply only after Save.",
+        "description": "IR power-on: {power_on}\nInput sources: {source_count}. Source OCR: {ocr}\nChanges apply only after Save.",
         "menu_options": {
           "power_on": "IR power-on",
           "sources": "Input sources",
+          "ocr": "Source OCR",
           "save": "Save"
         }
       },
@@ -48,6 +49,21 @@
         "data_description": {
           "power_on_device": "Device name from the remote's learned codes. Required for Harmony Hub and Xiaomi Home.",
           "power_on_command": "Command name from that device (for example Power or power_on)."
+        },
+        "submit": "Submit"
+      },
+      "ocr": {
+        "title": "Source OCR",
+        "description": "After power-on and after switching an input source, capture a screenshot and send it to RapidOCR API. Matched OSD text becomes media_player.source. Leave the URL empty to disable. Example: http://192.168.1.10:9003/ocr",
+        "data": {
+          "ocr_url": "RapidOCR API URL",
+          "ocr_delay": "Delay after switching source",
+          "ocr_power_on_delay": "Delay after the TV connects"
+        },
+        "data_description": {
+          "ocr_url": "Official RapidOCRAPI POST /ocr (image_file). Empty disables OCR.",
+          "ocr_delay": "Wait for the source OSD after the last key, then screenshot.",
+          "ocr_power_on_delay": "Wait after the control session comes up, then screenshot."
         },
         "submit": "Submit"
       },
@@ -180,7 +196,8 @@
       "name_in_use": "That source name is already used.",
       "name_required": "Enter a source name.",
       "remote_required": "Select an IR remote.",
-      "unknown_source": "That source is not in the list."
+      "unknown_source": "That source is not in the list.",
+      "ocr_url_invalid": "Enter an http(s) RapidOCR URL, or leave empty to disable."
     }
   }
 }

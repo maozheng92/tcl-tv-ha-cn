@@ -25,6 +25,12 @@ CONF_SOURCES = "sources"
 CONF_SOURCE_NAME = "name"
 CONF_SOURCE_ORDER = "source_order"
 
+# Optional RapidOCR API (Configure): screenshot after power-on / select_source
+# and match OSD text to configured source names for media_player.source.
+CONF_OCR_URL = "ocr_url"
+CONF_OCR_DELAY = "ocr_delay"
+CONF_OCR_POWER_ON_DELAY = "ocr_power_on_delay"
+
 # Name the TV shows for this controller (159 handshake field 1).
 CLIENT_NAME = "HomeAssistant"
 

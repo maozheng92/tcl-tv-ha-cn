@@ -20,10 +20,11 @@
     "step": {
       "init": {
         "title": "TCL 电视选项",
-        "description": "红外开机：{power_on}\n输入源：{source_count} 个。点「保存」后才会写入。",
+        "description": "红外开机：{power_on}\n输入源：{source_count} 个。输入源识别：{ocr}\n点「保存」后才会写入。",
         "menu_options": {
           "power_on": "红外开机",
           "sources": "输入源",
+          "ocr": "输入源识别",
           "save": "保存"
         }
       },
@@ -48,6 +49,21 @@
         "data_description": {
           "power_on_device": "红外码库中的设备名。Harmony Hub 与小米万能遥控必填。",
           "power_on_command": "该设备下的指令名，例如 Power 或 power_on。"
+        },
+        "submit": "提交"
+      },
+      "ocr": {
+        "title": "输入源识别",
+        "description": "开机连上之后、以及切换输入源之后，截一张图发给 RapidOCR API，用 OSD 上的文字匹配已配置的输入源名称，作为 media_player 的 source。URL 留空则关闭。例如：http://192.168.1.10:9003/ocr",
+        "data": {
+          "ocr_url": "RapidOCR API 地址",
+          "ocr_delay": "切源后等待",
+          "ocr_power_on_delay": "开机连上后等待"
+        },
+        "data_description": {
+          "ocr_url": "官方 RapidOCRAPI 的 POST /ocr（表单字段 image_file）。留空关闭识别。",
+          "ocr_delay": "等输入源 OSD 出现后再截图。",
+          "ocr_power_on_delay": "控制会话建立后再等一会，再截图。"
         },
         "submit": "提交"
       },
@@ -180,7 +196,8 @@
       "name_in_use": "这个输入源名称已经用过了。",
       "name_required": "请填写输入源名称。",
       "remote_required": "请选择红外遥控。",
-      "unknown_source": "列表里没有这个输入源。"
+      "unknown_source": "列表里没有这个输入源。",
+      "ocr_url_invalid": "请填写 http(s) 的 RapidOCR 地址，或留空关闭识别。"
     }
   }
 }
