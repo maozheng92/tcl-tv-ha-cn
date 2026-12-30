@@ -31,7 +31,7 @@ async def async_setup_entry(
 class TclTvRemote(TclTvEntity, RemoteEntity):
     """``remote.send_command`` takes names from ``protocol.REMOTE_COMMANDS``."""
 
-    _attr_name = None
+    _attr_translation_key = "remote"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

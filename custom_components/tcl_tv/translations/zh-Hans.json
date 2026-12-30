@@ -203,5 +203,12 @@
       "unknown_source": "列表里没有这个输入源。",
       "ocr_url_invalid": "请填写 http(s) 的 RapidOCR 地址，或留空关闭识别。"
     }
+  },
+  "entity": {
+    "remote": {
+      "remote": {
+        "name": "遥控器"
+      }
+    }
   }
 }
