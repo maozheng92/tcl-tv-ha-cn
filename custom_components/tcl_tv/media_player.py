@@ -41,7 +41,6 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     """
 
     _attr_name = None
-    _attr_assumed_state = True
     _attr_device_class = MediaPlayerDeviceClass.TV
     _attr_source: str | None = None
     _attr_source_list: list[str] | None = None
