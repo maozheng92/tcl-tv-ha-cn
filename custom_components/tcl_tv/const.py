@@ -18,7 +18,7 @@ CONF_POWER_ON_REMOTE = "power_on_remote"
 CONF_POWER_ON_COMMAND = "power_on_command"
 CONF_POWER_ON_DEVICE = "power_on_device"
 
-# Manual input sources: [{name, hidden, buttons, interval, ocr_keyword?}].
+# Manual input sources: [{name, hidden, buttons, interval, 识别关键字?}].
 # T-Cast has no HDMI inventory; each source is an ordered T-Cast key and/or
 # button sequence (configured as type → items → repeat counts).
 CONF_SOURCES = "sources"

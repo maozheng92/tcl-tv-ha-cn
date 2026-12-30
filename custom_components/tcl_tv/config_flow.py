@@ -91,6 +91,7 @@ from .sources import (
     normalize_name,
     parse_button_ids,
     parse_interval,
+    ocr_keyword_raw,
     parse_ocr_keywords,
     parse_repeat,
     saved_options,
@@ -278,7 +279,7 @@ class TclTvOptionsFlow(OptionsFlowWithReload):
         )
         keyword = ""
         if source:
-            raw = source.get(ATTR_OCR_KEYWORD, "")
+            raw = ocr_keyword_raw(source)
             if isinstance(raw, list):
                 keyword = ", ".join(
                     part for part in (str(item).strip() for item in raw) if part

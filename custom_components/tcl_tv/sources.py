@@ -13,7 +13,8 @@ ATTR_NAME = "name"
 ATTR_HIDDEN = "hidden"
 ATTR_BUTTONS = "buttons"
 ATTR_INTERVAL = "interval"
-ATTR_OCR_KEYWORD = "ocr_keyword"
+ATTR_OCR_KEYWORD = "识别关键字"
+_LEGACY_OCR_KEYWORD = "ocr_keyword"
 ATTR_ACTIONS = "actions"
 ATTR_ADD_MORE = "add_more"
 ATTR_EDIT_SEQUENCE = "edit_sequence"
@@ -195,6 +196,13 @@ def sequence_kind(raw: Any) -> str | None:
     return None
 
 
+def ocr_keyword_raw(source: dict[str, Any]) -> Any:
+    """Prefer the Chinese field; still read the previous English key."""
+    if ATTR_OCR_KEYWORD in source:
+        return source.get(ATTR_OCR_KEYWORD)
+    return source.get(_LEGACY_OCR_KEYWORD)
+
+
 def parse_ocr_keywords(raw: Any) -> list[str]:
     """Optional OSD match strings; empty means fall back to the source name."""
     out: list[str] = []
@@ -247,7 +255,7 @@ def copy_sources(raw: Any) -> list[dict[str, Any]]:
             ATTR_BUTTONS: buttons,
             ATTR_INTERVAL: parse_interval(item.get(ATTR_INTERVAL)),
         }
-        keywords = parse_ocr_keywords(item.get(ATTR_OCR_KEYWORD))
+        keywords = parse_ocr_keywords(ocr_keyword_raw(item))
         if keywords:
             row[ATTR_OCR_KEYWORD] = ", ".join(keywords)
         out.append(row)
@@ -280,7 +288,7 @@ def source_ocr_labels(source: dict[str, Any]) -> tuple[list[str], bool]:
     Custom keywords use substring match. Empty keywords keep the source name
     and the built-in HDMI / exact-line rules.
     """
-    keywords = parse_ocr_keywords(source.get(ATTR_OCR_KEYWORD))
+    keywords = parse_ocr_keywords(ocr_keyword_raw(source))
     if keywords:
         return keywords, True
     return [str(source[ATTR_NAME])], False

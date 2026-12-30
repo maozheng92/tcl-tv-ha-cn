@@ -44,7 +44,8 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": "button.ir_source, button.ir_ok",
                     "interval": "2",
-                    "ocr_keyword": " HDMI3 , 暂无发现信号源 ",
+                    "ocr_keyword": " HDMI3 ; 机顶盒 ",
+                    "识别关键字": " HDMI3 , 暂无发现信号源 ",
                 },
             ]
         )
@@ -66,7 +67,7 @@ class SourceParseTests(unittest.TestCase):
                     "hidden": True,
                     "buttons": ["button.ir_source", "button.ir_ok"],
                     "interval": 2.0,
-                    "ocr_keyword": "HDMI3, 暂无发现信号源",
+                    "识别关键字": "HDMI3, 暂无发现信号源",
                 },
             ],
         )
@@ -81,6 +82,19 @@ class SourceParseTests(unittest.TestCase):
             sources.source_ocr_labels(parsed[1]),
             (["HDMI3", "暂无发现信号源"], True),
         )
+
+    def test_copy_sources_migrates_legacy_ocr_keyword(self) -> None:
+        parsed = sources.copy_sources(
+            [
+                {
+                    "name": "机顶盒",
+                    "buttons": ["source", "ok"],
+                    "ocr_keyword": "HDMI3",
+                }
+            ]
+        )
+        self.assertEqual(parsed[0]["识别关键字"], "HDMI3")
+        self.assertNotIn("ocr_keyword", parsed[0])
 
     def test_copy_sources_keeps_tcl_key_repeats(self) -> None:
         parsed = sources.copy_sources(
