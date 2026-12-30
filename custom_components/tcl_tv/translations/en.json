@@ -61,7 +61,7 @@
           "ocr_power_on_delay": "Delay after the TV connects"
         },
         "data_description": {
-          "ocr_url": "Official RapidOCRAPI POST /ocr (image_file). Empty disables OCR.",
+          "ocr_url": "POST /ocr with multipart field file or image_file. Empty disables OCR.",
           "ocr_delay": "Wait for the source OSD after the last key, then screenshot.",
           "ocr_power_on_delay": "Wait after the control session comes up, then screenshot."
         },

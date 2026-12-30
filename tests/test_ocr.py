@@ -95,8 +95,60 @@ class OcrTests(unittest.TestCase):
         self.assertEqual(texts, ["HDMI 1"])
         request = captured["req"]
         self.assertEqual(request.full_url, "http://127.0.0.1:9003/ocr")
-        self.assertIn(b"image_file", request.data or b"")
-        self.assertIn(b"screenshot.png", request.data or b"")
+        data = request.data or b""
+        self.assertIn(b'name="file"', data)
+        self.assertIn(b'name="image_file"', data)
+        self.assertIn(b"screenshot.png", data)
+
+    def test_missing_body_fields_fastapi_file(self) -> None:
+        self.assertEqual(
+            ocr.missing_body_fields(
+                '{"detail":[{"type":"missing","loc":["body","file"],'
+                '"msg":"Field required","input":null}]}'
+            ),
+            ["file"],
+        )
+
+    def test_recognize_image_retries_missing_field(self) -> None:
+        calls: list[Request] = []
+
+        class _Resp:
+            def read(self) -> bytes:
+                return json.dumps({"0": {"rec_txt": "AV", "score": 0.9}}).encode()
+
+            def __enter__(self) -> _Resp:
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+        def fake_urlopen(request: Request, timeout: float = 0) -> _Resp:
+            calls.append(request)
+            data = request.data or b""
+            if b'name="upload"' not in data:
+                raise HTTPError(
+                    request.full_url,
+                    422,
+                    "Unprocessable Entity",
+                    None,
+                    io.BytesIO(
+                        b'{"detail":[{"type":"missing","loc":["body","upload"],'
+                        b'"msg":"Field required","input":null}]}'
+                    ),
+                )
+            return _Resp()
+
+        original = ocr.urlopen
+        ocr.urlopen = fake_urlopen  # type: ignore[method-assign]
+        try:
+            texts = ocr.recognize_image(
+                "http://127.0.0.1:9003/ocr", b"\x89PNG\r\n\x1a\nxxxx"
+            )
+        finally:
+            ocr.urlopen = original  # type: ignore[method-assign]
+        self.assertEqual(texts, ["AV"])
+        self.assertEqual(len(calls), 2)
+        self.assertIn(b'name="upload"', calls[1].data or b"")
 
     def test_recognize_image_http_error(self) -> None:
         def fake_urlopen(request: Request, timeout: float = 0) -> object:

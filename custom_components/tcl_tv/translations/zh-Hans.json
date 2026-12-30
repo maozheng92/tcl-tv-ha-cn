@@ -61,7 +61,7 @@
           "ocr_power_on_delay": "开机连上后等待"
         },
         "data_description": {
-          "ocr_url": "官方 RapidOCRAPI 的 POST /ocr（表单字段 image_file）。留空关闭识别。",
+          "ocr_url": "POST /ocr，表单字段 file 或 image_file。留空关闭识别。",
           "ocr_delay": "等输入源 OSD 出现后再截图。",
           "ocr_power_on_delay": "控制会话建立后再等一会，再截图。"
         },
