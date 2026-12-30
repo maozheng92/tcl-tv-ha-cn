@@ -129,7 +129,18 @@ class FlowAssetTests(unittest.TestCase):
 
     def test_version_and_no_legacy_www(self) -> None:
         manifest = _load("manifest.json")
-        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertEqual(manifest["version"], "1.1.1")
+        self.assertEqual(
+            _load("translations/zh-Hans.json")["entity"]["remote"]["remote"]["name"],
+            "遥控器",
+        )
+        entity_py = (_ROOT / "entity.py").read_text(encoding="utf-8")
+        self.assertNotIn("name=entry.title", entity_py)
+        media_py = (_ROOT / "media_player.py").read_text(encoding="utf-8")
+        self.assertIn("MediaPlayerEntityFeature.SELECT_SOURCE", media_py)
+        self.assertNotIn(
+            "features |= MediaPlayerEntityFeature.SELECT_SOURCE", media_py
+        )
         self.assertEqual(
             _load("translations/zh-Hans.json")["options"]["step"]["init"]["menu_options"][
                 "ocr"

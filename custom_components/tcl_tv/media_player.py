@@ -41,9 +41,24 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     """
 
     _attr_name = None
+    _attr_assumed_state = True
     _attr_device_class = MediaPlayerDeviceClass.TV
     _attr_source: str | None = None
-    _attr_source_list: list[str] = []
+    _attr_source_list: list[str] | None = None
+    # Static flags: HomeKit rebuilds the TV accessory (and resets Home.app
+    # names) whenever supported_features or source_list changes.
+    _attr_supported_features = (
+        MediaPlayerEntityFeature.TURN_ON
+        | MediaPlayerEntityFeature.TURN_OFF
+        | MediaPlayerEntityFeature.VOLUME_SET
+        | MediaPlayerEntityFeature.VOLUME_STEP
+        | MediaPlayerEntityFeature.VOLUME_MUTE
+        | MediaPlayerEntityFeature.PLAY
+        | MediaPlayerEntityFeature.PAUSE
+        | MediaPlayerEntityFeature.PLAY_MEDIA
+        | MediaPlayerEntityFeature.BROWSE_MEDIA
+        | MediaPlayerEntityFeature.SELECT_SOURCE
+    )
 
     def __init__(self, hub: TclTvHub, entry: TclTvConfigEntry, key: str) -> None:
         super().__init__(hub, entry, key)
@@ -67,27 +82,9 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
         # Sony Bravia: source is always a title from source_list. HomeKit TV
         # only moves Active Identifier when attributes.source is in source_list.
         names = list(self.hub.visible_source_names)
-        self._attr_source_list = names
+        if self._attr_source_list != names:
+            self._attr_source_list = names
         self._attr_source = resolve_reported_source(self.hub.selected_source, names)
-
-    @property
-    def supported_features(self) -> MediaPlayerEntityFeature:
-        features = (
-            MediaPlayerEntityFeature.TURN_ON
-            | MediaPlayerEntityFeature.TURN_OFF
-            | MediaPlayerEntityFeature.VOLUME_SET
-            | MediaPlayerEntityFeature.VOLUME_STEP
-            | MediaPlayerEntityFeature.VOLUME_MUTE
-            # PLAY_PAUSE was removed; HA expects PLAY and/or PAUSE. Both send
-            # MagiConnect TR_KEY_PLAYBACK (26). China T-Cast ignores that integer.
-            | MediaPlayerEntityFeature.PLAY
-            | MediaPlayerEntityFeature.PAUSE
-            | MediaPlayerEntityFeature.PLAY_MEDIA
-            | MediaPlayerEntityFeature.BROWSE_MEDIA
-        )
-        if self._attr_source_list:
-            features |= MediaPlayerEntityFeature.SELECT_SOURCE
-        return features
 
     @property
     def source(self) -> str | None:
@@ -100,7 +97,7 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     @property
     def state(self) -> MediaPlayerState | None:
         if not self.hub.probed:
-            return None
+            return MediaPlayerState.OFF
         return MediaPlayerState.ON if self.hub.connected else MediaPlayerState.OFF
 
     @property

@@ -34,13 +34,15 @@ class TclTvEntity(Entity):
         self.hub = hub
         mac = entry.data[CONF_MAC]
         self._attr_unique_id = f"{mac}_{key}"
+        # Do not set name: Home Assistant uses the config-entry title on first
+        # create, then keeps the device-registry name (including name_by_user).
+        # Forcing entry.title every startup overwrites HomeKit Configured Name.
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, mac)},
             connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
             manufacturer="TCL",
             model=entry.data.get(CONF_MODEL),
             sw_version=entry.data.get(CONF_SOFTWARE_VERSION),
-            name=entry.title,
         )
 
     async def async_added_to_hass(self) -> None:
