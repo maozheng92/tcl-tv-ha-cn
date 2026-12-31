@@ -13,15 +13,16 @@ from homeassistant.components.media_player import (
     MediaType,
 )
 from homeassistant.components.media_player.errors import BrowseError
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import TclTvConfigEntry
+from .const import EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED
 from .entity import TclTvEntity, tv_errors
 from .hub import TclTvHub
-from .protocol import KEYS, PLAYBACK_KEY, TvApp, resolve_app_package
+from .protocol import KEYS, TclTvError, TvApp, resolve_app_package, resolve_key
 from .sources import resolve_reported_source
 
 
@@ -46,17 +47,21 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
     _attr_source_list: list[str] | None = None
     # Static flags: HomeKit rebuilds the TV accessory (and resets Home.app
     # names) whenever supported_features or source_list changes.
+    # Same mask as official braviatv. HomeKit snapshots it at pairing.
     _attr_supported_features = (
-        MediaPlayerEntityFeature.TURN_ON
-        | MediaPlayerEntityFeature.TURN_OFF
-        | MediaPlayerEntityFeature.VOLUME_SET
+        MediaPlayerEntityFeature.PAUSE
         | MediaPlayerEntityFeature.VOLUME_STEP
         | MediaPlayerEntityFeature.VOLUME_MUTE
+        | MediaPlayerEntityFeature.VOLUME_SET
+        | MediaPlayerEntityFeature.PREVIOUS_TRACK
+        | MediaPlayerEntityFeature.NEXT_TRACK
+        | MediaPlayerEntityFeature.TURN_ON
+        | MediaPlayerEntityFeature.TURN_OFF
+        | MediaPlayerEntityFeature.SELECT_SOURCE
         | MediaPlayerEntityFeature.PLAY
-        | MediaPlayerEntityFeature.PAUSE
+        | MediaPlayerEntityFeature.STOP
         | MediaPlayerEntityFeature.PLAY_MEDIA
         | MediaPlayerEntityFeature.BROWSE_MEDIA
-        | MediaPlayerEntityFeature.SELECT_SOURCE
     )
 
     def __init__(self, hub: TclTvHub, entry: TclTvConfigEntry, key: str) -> None:
@@ -65,12 +70,19 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        self.hub.media_player_entity_id = self.entity_id
         last = await self.async_get_last_state()
         if last is not None and not self.hub.selected_source:
             restored = last.attributes.get("source")
             if isinstance(restored, str) and restored.strip():
                 self.hub.selected_source = restored.strip()
         self._apply_hub_source()
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED,
+                self._async_homekit_tv_remote_key,
+            )
+        )
 
     @callback
     def _async_hub_updated(self) -> None:
@@ -159,22 +171,52 @@ class TclTvMediaPlayer(TclTvEntity, RestoreEntity, MediaPlayerEntity):
             await self.hub.async_set_mute(mute)
 
     async def async_media_play(self) -> None:
-        await self._send_playback_key()
+        await self._send_named_key("play")
 
     async def async_media_pause(self) -> None:
-        await self._send_playback_key()
+        await self._send_named_key("pause")
 
     async def async_media_play_pause(self) -> None:
-        await self._send_playback_key()
+        await self._send_named_key("play_pause")
+
+    async def async_media_stop(self) -> None:
+        await self._send_named_key("stop")
+
+    async def async_media_next_track(self) -> None:
+        await self._send_named_key("next_track")
+
+    async def async_media_previous_track(self) -> None:
+        await self._send_named_key("previous_track")
 
     async def _volume_key(self, key: str) -> None:
         with tv_errors():
             await self.hub.require_client().send_key(KEYS[key])
             await self.hub.async_refresh_volume()
 
-    async def _send_playback_key(self) -> None:
+    async def _send_named_key(self, name: str) -> None:
+        code = resolve_key(name)
+        if code is None:
+            return
         with tv_errors():
-            await self.hub.require_client().send_key(PLAYBACK_KEY)
+            await self.hub.require_client().send_key(code)
+
+    async def _async_homekit_tv_remote_key(self, event: Event) -> None:
+        """Map iOS Control Center Remote D-pad keys onto T-Cast 149 codes."""
+        data = event.data or {}
+        allowed = {self.entity_id, self.hub.remote_entity_id}
+        allowed.discard(None)
+        if data.get("entity_id") not in allowed:
+            return
+        key_name = data.get("key_name")
+        if not isinstance(key_name, str):
+            return
+        code = resolve_key(key_name)
+        if code is None:
+            return
+        try:
+            await self.hub.require_client().send_key(code)
+        except TclTvError:
+            return
 
     async def async_select_source(self, source: str) -> None:
         names = list(self.source_list or [])

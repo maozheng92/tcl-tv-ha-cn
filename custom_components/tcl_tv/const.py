@@ -31,6 +31,10 @@ CONF_OCR_URL = "ocr_url"
 CONF_OCR_DELAY = "ocr_delay"
 CONF_OCR_POWER_ON_DELAY = "ocr_power_on_delay"
 
+# Fired by HA HomeKit TelevisionMediaPlayer when the iOS Control Center
+# Remote sends a D-pad / menu key (homeassistant.components.homekit).
+EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED = "homekit_tv_remote_key_pressed"
+
 # Name the TV shows for this controller (159 handshake field 1).
 CLIENT_NAME = "HomeAssistant"
 

@@ -29,9 +29,17 @@ async def async_setup_entry(
 
 
 class TclTvRemote(TclTvEntity, RemoteEntity):
-    """``remote.send_command`` takes names from ``protocol.REMOTE_COMMANDS``."""
+    """``remote.send_command`` takes names from ``protocol.REMOTE_COMMANDS``.
 
-    _attr_translation_key = "remote"
+    ``_attr_name = None`` matches official braviatv. HomeKit TV / iOS
+    Control Center Remote is built from the media_player, not this entity.
+    """
+
+    _attr_name = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.hub.remote_entity_id = self.entity_id
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
