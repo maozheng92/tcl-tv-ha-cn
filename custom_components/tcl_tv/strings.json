@@ -203,12 +203,5 @@
       "unknown_source": "That source is not in the list.",
       "ocr_url_invalid": "Enter an http(s) RapidOCR URL, or leave empty to disable."
     }
-  },
-  "entity": {
-    "remote": {
-      "remote": {
-        "name": "Remote"
-      }
-    }
   }
 }

@@ -125,6 +125,32 @@ def test_named_keys_match_tclplus_remote_proxy() -> None:
     assert "red" not in proto.KEYS
     assert proto.resolve_key("red") is None
     assert proto.resolve_key("直播") is None
+    assert proto.resolve_key("arrow_up") == proto.KEYS["up"]
+    assert proto.resolve_key("Confirm") == proto.KEYS["ok"]
+    assert proto.resolve_key("select") == proto.KEYS["ok"]
+    assert proto.resolve_key("exit") == proto.KEYS["home"]
+    assert proto.resolve_key("play_pause") == proto.KEYS["ok"]
+    assert proto.resolve_key("next_track") == proto.KEYS["right"]
+    assert proto.resolve_key("Return") == proto.KEYS["back"]
+    for alias, target in proto.KEY_ALIASES.items():
+        assert target in proto.KEYS, alias
+        assert proto.resolve_key(alias) == proto.KEYS[target]
+    for homekit in (
+        "arrow_up",
+        "arrow_down",
+        "arrow_left",
+        "arrow_right",
+        "select",
+        "back",
+        "exit",
+        "play_pause",
+        "information",
+        "next_track",
+        "previous_track",
+        "rewind",
+        "fast_forward",
+    ):
+        assert proto.resolve_key(homekit) is not None, homekit
     assert proto.resolve_key("0") == 0
     assert proto.resolve_key("183") == 183
     assert proto.resolve_key("1000") is None

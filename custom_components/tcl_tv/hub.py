@@ -90,6 +90,8 @@ class TclTvHub:
         self.selected_source: str | None = None
         self.ocr_texts: list[str] = []
         self.probed = False
+        self.media_player_entity_id: str | None = None
+        self.remote_entity_id: str | None = None
         self._stopping = False
         self._listeners: list[CALLBACK_TYPE] = []
         self._retry_now = asyncio.Event()

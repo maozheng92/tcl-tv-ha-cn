@@ -89,10 +89,41 @@ KEYS: dict[str, int] = {
 # Advertised ``remote.send_command`` names. ``screenshot`` is not a 149 key.
 REMOTE_COMMANDS: tuple[str, ...] = (*KEYS, "screenshot")
 
-# MagiConnect TR_KEY_PLAYBACK. China firmware ignores 149>>26; media_player
-# still sends it for the play/pause buttons so the entity features remain.
+# MagiConnect TR_KEY_PLAYBACK. China firmware ignores 149>>26; play/pause
+# maps through KEY_ALIASES to ok instead.
 PLAYBACK_KEY = 26
 MUTE_KEY = 23
+
+# HomeKit Television RemoteKey names (homeassistant.components.homekit) and
+# Sony Bravia IRCC names people copy from braviatv automations → KEYS.
+# China firmware has no working playback / info / channel 149 codes.
+KEY_ALIASES: dict[str, str] = {
+    "arrow_up": "up",
+    "arrow_down": "down",
+    "arrow_left": "left",
+    "arrow_right": "right",
+    "select": "ok",
+    "enter": "ok",
+    "confirm": "ok",
+    "return": "back",
+    "exit": "home",
+    "play_pause": "ok",
+    "play": "ok",
+    "pause": "ok",
+    "stop": "back",
+    "information": "menu",
+    "info": "menu",
+    "options": "menu",
+    "display": "menu",
+    "input": "source",
+    "next_track": "right",
+    "previous_track": "left",
+    "next": "right",
+    "prev": "left",
+    "rewind": "left",
+    "fast_forward": "right",
+    "forward": "right",
+}
 
 
 def should_toggle_mute(
@@ -120,13 +151,21 @@ SCREENSHOT_NAMES = frozenset({"screenshot", "截图"})
 def resolve_key(name: str) -> int | None:
     """Map a ``remote.send_command`` name to a T-Cast 149 integer.
 
-    Named keys come from ``KEYS``. Any other decimal string in 0..999 is
-    sent as a raw ``149`` code for experiments.
+    Named keys come from ``KEYS``. HomeKit / Sony aliases (``arrow_up``,
+    ``Confirm``) map onto the same codes. Any other decimal string in
+    0..999 is sent as a raw ``149`` code for experiments.
     """
-    if name in KEYS:
-        return KEYS[name]
-    if name.isdigit() and len(name) <= 3:
-        code = int(name)
+    key = name.strip()
+    if not key:
+        return None
+    lowered = key.lower()
+    if lowered in KEYS:
+        return KEYS[lowered]
+    alias = KEY_ALIASES.get(lowered)
+    if alias is not None:
+        return KEYS[alias]
+    if key.isdigit() and len(key) <= 3:
+        code = int(key)
         if 0 <= code <= RAW_KEY_MAX:
             return code
     return None

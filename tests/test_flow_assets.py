@@ -129,15 +129,24 @@ class FlowAssetTests(unittest.TestCase):
 
     def test_version_and_no_legacy_www(self) -> None:
         manifest = _load("manifest.json")
-        self.assertEqual(manifest["version"], "1.1.2")
-        self.assertEqual(
-            _load("translations/zh-Hans.json")["entity"]["remote"]["remote"]["name"],
-            "遥控器",
-        )
+        self.assertEqual(manifest["version"], "1.1.3")
+        self.assertNotIn("entity", _load("translations/zh-Hans.json"))
         entity_py = (_ROOT / "entity.py").read_text(encoding="utf-8")
         self.assertNotIn("name=entry.title", entity_py)
+        remote_py = (_ROOT / "remote.py").read_text(encoding="utf-8")
+        self.assertIn("_attr_name = None", remote_py)
+        self.assertNotIn("_attr_translation_key", remote_py)
         media_py = (_ROOT / "media_player.py").read_text(encoding="utf-8")
         self.assertIn("MediaPlayerEntityFeature.SELECT_SOURCE", media_py)
+        self.assertIn("MediaPlayerEntityFeature.STOP", media_py)
+        self.assertIn("MediaPlayerEntityFeature.NEXT_TRACK", media_py)
+        self.assertIn("MediaPlayerEntityFeature.PREVIOUS_TRACK", media_py)
+        self.assertIn("EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED", media_py)
+        const_py = (_ROOT / "const.py").read_text(encoding="utf-8")
+        self.assertIn(
+            'EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED = "homekit_tv_remote_key_pressed"',
+            const_py,
+        )
         self.assertNotIn(
             "features |= MediaPlayerEntityFeature.SELECT_SOURCE", media_py
         )
